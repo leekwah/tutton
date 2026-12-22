@@ -1,9 +1,9 @@
 using System.IO;
 using System.Windows;
-using TodoList.Services;
-using TodoList.ViewModels;
+using Tutton.Services;
+using Tutton.ViewModels;
 
-namespace TodoList;
+namespace Tutton;
 
 /// <summary>앱의 수명을 맡는다. 단일 실행, 트레이, 종료가 모두 여기에 모인다.</summary>
 public partial class App : Application

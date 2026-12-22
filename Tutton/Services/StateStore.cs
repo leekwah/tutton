@@ -1,9 +1,9 @@
 using System.IO;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using TodoList.Models;
+using Tutton.Models;
 
-namespace TodoList.Services;
+namespace Tutton.Services;
 
 /// <summary>앱 상태를 JSON 파일 하나로 읽고 쓴다. UI 스레드에서만 사용한다.</summary>
 public sealed class StateStore
@@ -25,6 +25,7 @@ public sealed class StateStore
         BackupPath = backupPath;
     }
 
+    // 앱 이름은 Tutton이지만, 이미 저장된 할 일을 잃지 않도록 폴더 이름은 예전 그대로 둔다.
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TodoList", "data.json");
 

@@ -1,8 +1,8 @@
 using System.Windows.Markup;
 using System.Windows.Media;
-using TodoList.ViewModels;
+using Tutton.ViewModels;
 
-namespace TodoList.Services;
+namespace Tutton.Services;
 
 /// <summary>앱에 포함한 글꼴과 PC에 설치된 글꼴을 한 목록으로 만든다.</summary>
 public sealed class FontCatalog

@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 
-namespace TodoList.Controls;
+namespace Tutton.Controls;
 
 /// <summary>
 /// 안으로 들어간 면. WPF의 DropShadowEffect는 바깥 그림자만 만들기 때문에,

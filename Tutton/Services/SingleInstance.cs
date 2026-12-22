@@ -1,11 +1,12 @@
 using System.Runtime.InteropServices;
 
-namespace TodoList.Services;
+namespace Tutton.Services;
 
 /// <summary>앱을 하나만 실행하고, 두 번째 실행은 첫 번째 창을 부르는 신호로 바꾼다.</summary>
 public sealed class SingleInstance : IDisposable
 {
     // Local\ : 같은 PC에 로그인한 다른 사용자와는 구분된다.
+    // 예전 이름을 그대로 쓴다. 이전 TodoList.exe와 동시에 떠서 같은 파일에 쓰는 것을 막는다.
     private const string Name = @"Local\TodoList-5B0C6F0E-3B51-4B0E-9C39-2F6D5B7A1C44";
 
     private readonly Mutex _mutex;

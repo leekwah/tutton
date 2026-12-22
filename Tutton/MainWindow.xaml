@@ -2,17 +2,17 @@
     창은 360x440이고 그 안의 카드가 320x400이다. 바깥 20px은 그림자가 그려질 투명한 여백이다.
     ClearTypeHint: 투명 창에서는 ClearType이 꺼지는데, 글자 뒤가 불투명하므로 다시 켜도 된다고 알려 준다.
 -->
-<Window x:Class="TodoList.MainWindow"
+<Window x:Class="Tutton.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:c="clr-namespace:TodoList.Controls"
-        xmlns:local="clr-namespace:TodoList"
-        xmlns:vm="clr-namespace:TodoList.ViewModels"
+        xmlns:c="clr-namespace:Tutton.Controls"
+        xmlns:local="clr-namespace:Tutton"
+        xmlns:vm="clr-namespace:Tutton.ViewModels"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance vm:MainViewModel}"
-        Title="할 일" Icon="Assets/app.ico"
+        Title="할 일" Icon="Assets/app.ico" ShowInTaskbar="False"
         Width="360" Height="440"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
         Topmost="{Binding IsPinned}"
