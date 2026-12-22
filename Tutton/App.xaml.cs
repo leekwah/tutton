@@ -36,9 +36,11 @@ public partial class App : Application
             return;
         }
 
-        _window = new MainWindow(new MainViewModel(store, new FontCatalog()), store);
+        var settings = new SettingsViewModel(store, new StartupRegistration());
+        _window = new MainWindow(new MainViewModel(store, new FontCatalog(), settings), store);
         _tray = new TrayIcon(open: _window.ShowAndActivate, exit: ExitApp);
         store.SaveFailed += ex => _tray?.Notify("저장하지 못했습니다", ex.Message);
+        settings.StartupChangeFailed += ex => _tray?.Notify("자동 실행 설정을 바꾸지 못했습니다", ex.Message);
 
         // 신호는 스레드 풀에서 오므로 UI 스레드로 넘긴다.
         _instance.OnShowRequested(() => Dispatcher.BeginInvoke(_window.ShowAndActivate));

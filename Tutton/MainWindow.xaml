@@ -110,19 +110,11 @@
                 <DockPanel x:Name="TitleBar" DockPanel.Dock="Top" Background="Transparent" LastChildFill="True"
                            MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,13,14,6">
-                        <ToggleButton x:Name="FontButton" ToolTip="글꼴 선택" AutomationProperties.Name="글꼴 선택"
-                                      IsChecked="{Binding IsOpen, ElementName=FontPopup}">
-                            <ToggleButton.Style>
-                                <Style TargetType="ToggleButton" BasedOn="{StaticResource RoundButton}">
-                                    <Style.Triggers>
-                                        <!-- 열린 상태에서 버튼을 누르면 "바깥 클릭으로 닫힘" 직후 다시 열리는 것을 막는다. -->
-                                        <DataTrigger Binding="{Binding IsOpen, ElementName=FontPopup}" Value="True">
-                                            <Setter Property="IsHitTestVisible" Value="False" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </ToggleButton.Style>
-                            <Path Style="{StaticResource IconPath}" Data="M0,1.4 H5.2 C5.2,5.4 3.2,8.4 0.2,10 M9,0 V11 M9,5.4 H12" />
+                        <!-- 눌린 동안 할 일 대신 설정 화면이 보인다. 화면 전환은 아래 TodoPage와 SettingsPage가 이 버튼을 보고 한다. -->
+                        <ToggleButton x:Name="SettingsButton" Style="{StaticResource RoundButton}" ToolTip="설정"
+                                      AutomationProperties.Name="설정" Unchecked="SettingsButton_Unchecked">
+                            <Path Style="{StaticResource IconPath}" StrokeThickness="1.5"
+                                  Data="M5,2.3 L5.2,0.2 L7.8,0.2 L8,2.3 L9.4,3.1 L11.3,2.3 L12.6,4.5 L10.9,5.7 L10.9,7.3 L12.6,8.5 L11.3,10.7 L9.4,9.9 L8,10.7 L7.8,12.8 L5.2,12.8 L5,10.7 L3.6,9.9 L1.7,10.7 L0.4,8.5 L2.1,7.3 L2.1,5.7 L0.4,4.5 L1.7,2.3 L3.6,3.1 Z M8.2,6.5 A1.7,1.7 0 1 1 4.8,6.5 A1.7,1.7 0 1 1 8.2,6.5" />
                         </ToggleButton>
                         <ToggleButton x:Name="PinButton" Style="{StaticResource RoundButton}" ToolTip="항상 위"
                                       AutomationProperties.Name="항상 위" IsChecked="{Binding IsPinned}">
@@ -157,41 +149,116 @@
                     </Grid>
                 </DockPanel>
 
-                <Grid DockPanel.Dock="Top" Margin="14,7,14,6">
-                    <TextBox x:Name="InputBox" Style="{StaticResource InputBox}" AutomationProperties.Name="새 할 일"
-                             PreviewKeyDown="InputBox_PreviewKeyDown" TextChanged="InputBox_TextChanged" />
-                    <TextBlock x:Name="Placeholder" Text="할 일을 적고 Enter" Margin="18,0" VerticalAlignment="Center"
-                               IsHitTestVisible="False" Foreground="{StaticResource PlaceholderBrush}" />
-                </Grid>
+                <Grid>
+                    <DockPanel x:Name="TodoPage">
+                        <DockPanel.Style>
+                            <Style TargetType="DockPanel">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsChecked, ElementName=SettingsButton}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DockPanel.Style>
+                        <Grid DockPanel.Dock="Top" Margin="14,7,14,6">
+                            <TextBox x:Name="InputBox" Style="{StaticResource InputBox}" AutomationProperties.Name="새 할 일"
+                                     PreviewKeyDown="InputBox_PreviewKeyDown" TextChanged="InputBox_TextChanged" />
+                            <TextBlock x:Name="Placeholder" Text="{Binding Settings.InputHint}" Margin="18,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                       IsHitTestVisible="False" Foreground="{StaticResource PlaceholderBrush}" />
+                        </Grid>
 
-                <Grid Margin="0,0,0,4">
-                    <ScrollViewer x:Name="ListScroll" Style="{StaticResource ThinScrollViewer}">
-                        <ItemsControl x:Name="TodoItems" ItemsSource="{Binding Items}" ItemTemplate="{StaticResource TodoItemTemplate}"
-                                      Margin="14,7,14,6" Focusable="False"
-                                      PreviewKeyDown="TodoItems_PreviewKeyDown" ButtonBase.Click="TodoItems_Click" />
-                    </ScrollViewer>
-                    <TextBlock Text="할 일이 없어요" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,24"
-                               IsHitTestVisible="False" Foreground="{StaticResource DoneTextBrush}">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
+                        <Grid Margin="0,0,0,4">
+                            <ScrollViewer x:Name="ListScroll" Style="{StaticResource ThinScrollViewer}">
+                                <ItemsControl x:Name="TodoItems" ItemsSource="{Binding Items}" ItemTemplate="{StaticResource TodoItemTemplate}"
+                                              Margin="14,7,14,6" Focusable="False"
+                                              PreviewKeyDown="TodoItems_PreviewKeyDown" ButtonBase.Click="TodoItems_Click" />
+                            </ScrollViewer>
+                            <TextBlock Text="{Binding Settings.EmptyHint}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="20,0,20,24" TextWrapping="Wrap" TextAlignment="Center"
+                                       IsHitTestVisible="False" Foreground="{StaticResource DoneTextBrush}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Items.Count}" Value="0">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                    </DockPanel>
+
+                    <DockPanel x:Name="SettingsPage">
+                        <DockPanel.Style>
+                            <Style TargetType="DockPanel">
                                 <Setter Property="Visibility" Value="Collapsed" />
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Items.Count}" Value="0">
+                                    <DataTrigger Binding="{Binding IsChecked, ElementName=SettingsButton}" Value="True">
                                         <Setter Property="Visibility" Value="Visible" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
+                        </DockPanel.Style>
+                        <TextBlock DockPanel.Dock="Top" Text="설정" Margin="20,7,20,2" />
+                        <ScrollViewer Style="{StaticResource ThinScrollViewer}" Margin="0,0,0,4">
+                            <StackPanel Margin="14,5,14,2">
+                                <CheckBox Style="{StaticResource SettingCheckBox}" IsChecked="{Binding Settings.RunsAtStartup}">
+                                    <TextBlock Text="Windows 시작 시 자동 실행" TextWrapping="Wrap" />
+                                </CheckBox>
+                                <ToggleButton x:Name="FontButton" Margin="0,10,0,0" AutomationProperties.Name="글꼴"
+                                              IsChecked="{Binding IsOpen, ElementName=FontPopup}">
+                                    <ToggleButton.Style>
+                                        <Style TargetType="ToggleButton" BasedOn="{StaticResource SettingExpander}">
+                                            <Style.Triggers>
+                                                <!-- 열린 상태에서 버튼을 누르면 "바깥 클릭으로 닫힘" 직후 다시 열리는 것을 막는다. -->
+                                                <DataTrigger Binding="{Binding IsOpen, ElementName=FontPopup}" Value="True">
+                                                    <Setter Property="IsHitTestVisible" Value="False" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ToggleButton.Style>
+                                    <DockPanel>
+                                        <TextBlock Text="글꼴" />
+                                        <TextBlock Text="{Binding SelectedFont.Name}" Margin="12,0,0,0" TextAlignment="Right"
+                                                   TextTrimming="CharacterEllipsis" Foreground="{StaticResource DoneTextBrush}" />
+                                    </DockPanel>
+                                </ToggleButton>
+                                <ToggleButton x:Name="HintsButton" Style="{StaticResource SettingExpander}" Margin="0,10,0,0"
+                                              Checked="HintsButton_Checked">
+                                    <TextBlock Text="문구 설정" />
+                                </ToggleButton>
+                                <StackPanel x:Name="HintsPanel">
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsChecked, ElementName=HintsButton}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Style>
+                                    <TextBlock Text="입력칸 문구" Margin="6,7,6,3" Foreground="{StaticResource DoneTextBrush}" />
+                                    <!-- 글자마다 저장하지 않고, Enter를 누르거나 칸을 벗어날 때 저장한다(TextBox.Text의 기본 동작이 LostFocus). -->
+                                    <TextBox x:Name="InputHintBox" Style="{StaticResource InputBox}" MaxLength="40"
+                                             AutomationProperties.Name="입력칸 문구" Text="{Binding Settings.InputHint}" />
+                                    <TextBlock Text="할 일이 없을 때 문구" Margin="6,7,6,3" Foreground="{StaticResource DoneTextBrush}" />
+                                    <TextBox x:Name="EmptyHintBox" Style="{StaticResource InputBox}" MaxLength="40"
+                                             AutomationProperties.Name="할 일이 없을 때 문구" Text="{Binding Settings.EmptyHint}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </DockPanel>
                 </Grid>
             </DockPanel>
         </Border>
 
-        <!-- 카드의 오른쪽 위에 맞춘다. 가로 94 = 320 - 212(목록) - 14(여백). Popup은 자식의 Margin을 빼고 위치를 잡는다. -->
-        <Popup x:Name="FontPopup" Placement="Relative" PlacementTarget="{Binding ElementName=Card}"
-               HorizontalOffset="94" VerticalOffset="54" StaysOpen="False" AllowsTransparency="True"
+        <!-- 설정 화면의 글꼴 줄 바로 아래에 같은 너비로 펼친다. 화면 아래에 자리가 없으면 WPF가 줄 위로 뒤집는다. -->
+        <Popup x:Name="FontPopup" Placement="Bottom" PlacementTarget="{Binding ElementName=FontButton}"
+               VerticalOffset="6" StaysOpen="False" AllowsTransparency="True"
                Opened="FontPopup_Opened">
-            <Grid Margin="14" Width="212" MaxHeight="322" PreviewKeyDown="FontPopup_PreviewKeyDown">
+            <Grid Margin="14" Width="{Binding ActualWidth, ElementName=FontButton}" MaxHeight="246" PreviewKeyDown="FontPopup_PreviewKeyDown">
                 <Border Background="{StaticResource SurfaceBrush}" CornerRadius="{StaticResource ItemRadius}"
                         Effect="{StaticResource MenuShadow}" />
                 <Border Style="{StaticResource RaisedSurface}">

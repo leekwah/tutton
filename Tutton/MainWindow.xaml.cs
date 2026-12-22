@@ -13,7 +13,7 @@ using Screen = System.Windows.Forms.Screen;
 
 namespace Tutton;
 
-/// <summary>창의 동작만 다룬다. 끌기, 숨기기, 위치, 키보드 포커스, 제목 고치기.</summary>
+/// <summary>창의 동작만 다룬다. 끌기, 숨기기, 위치, 키보드 포커스, 제목 고치기, 설정 화면.</summary>
 public partial class MainWindow : Window
 {
     private const double KeyboardMoveStep = 16;
@@ -34,6 +34,8 @@ public partial class MainWindow : Window
         _newTodoInput = new EnterInput(InputBox, AddTodo);
         _newTodoInput.CompositionChanged += UpdatePlaceholder;
         _ = new EnterInput(TitleBox, () => EndTitleEdit(save: true));
+        _ = new EnterInput(InputHintBox, SaveHints);
+        _ = new EnterInput(EmptyHintBox, SaveHints);
     }
 
     /// <summary>true일 때만 창이 정말 닫힌다. 트레이의 "종료"와 Windows 종료에서 켠다.</summary>
@@ -59,7 +61,7 @@ public partial class MainWindow : Window
         // 숨어 있는 동안 모니터가 빠졌을 수 있으므로 보일 때마다 확인한다.
         MoveIntoView();
         Activate();
-        InputBox.Focus();
+        FocusPage();
     }
 
     /// <summary>X 버튼과 Alt+F4가 모두 이곳을 지난다.</summary>
@@ -67,10 +69,12 @@ public partial class MainWindow : Window
     {
         base.OnClosing(e);
         EndTitleEdit(save: true);
+        SaveHints(); // Alt+F4나 종료는 포커스를 옮기지 않아 LostFocus 저장이 일어나지 않을 수 있다.
         if (AllowClose)
             return;
         e.Cancel = true;
         FontPopup.IsOpen = false;
+        SettingsButton.IsChecked = false; // 다시 열었을 때는 할 일부터 보인다.
         Hide();
     }
 
@@ -193,7 +197,7 @@ public partial class MainWindow : Window
         if (save)
             _viewModel.Title = text;
         if (hadFocus)
-            InputBox.Focus();
+            FocusPage();
     }
 
     private void TitleBox_PreviewKeyDown(object sender, KeyEventArgs e)
@@ -205,6 +209,44 @@ public partial class MainWindow : Window
     }
 
     private void TitleBox_LostFocus(object sender, RoutedEventArgs e) => EndTitleEdit(save: true);
+
+    // ───────── 설정 화면 ─────────
+
+    /// <summary>지금 보이는 화면으로 포커스를 옮긴다. 설정 화면이면 입력칸이 숨어 있어 포커스를 받지 못한다.</summary>
+    private void FocusPage()
+    {
+        if (SettingsButton.IsChecked == true)
+            SettingsButton.Focus();
+        else
+            InputBox.Focus();
+    }
+
+    private void SettingsButton_Unchecked(object sender, RoutedEventArgs e) => HintsButton.IsChecked = false;
+
+    /// <summary>글꼴이 크면 펼친 칸이 창 아래로 넘칠 수 있으므로 보이는 곳까지 스크롤한다.</summary>
+    private void HintsButton_Checked(object sender, RoutedEventArgs e)
+    {
+        HintsPanel.UpdateLayout();
+        HintsPanel.BringIntoView();
+    }
+
+    private void SaveHints()
+    {
+        InputHintBox.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+        EmptyHintBox.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+    }
+
+    // Preview가 아닌 KeyDown이라서, 제목 고치기나 글꼴 목록이 먼저 쓴 Esc는 여기까지 오지 않는다.
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && SettingsButton.IsChecked == true)
+        {
+            SettingsButton.IsChecked = false;
+            SettingsButton.Focus();
+            e.Handled = true;
+        }
+        base.OnKeyDown(e);
+    }
 
     // ───────── 새 할 일 입력 ─────────
 
@@ -275,6 +317,17 @@ public partial class MainWindow : Window
             SavePosition();
         }
         base.OnPreviewKeyUp(e);
+    }
+
+    /// <summary>
+    /// 키보드로 입력칸에 들어오면 이어서 쓸 수 있게 커서를 글자 맨 뒤에 둔다.
+    /// 마우스로 누르면 누른 자리에, 다른 앱에 갔다 오면(OldFocus가 null) 원래 자리에 그대로 둔다.
+    /// </summary>
+    protected override void OnGotKeyboardFocus(KeyboardFocusChangedEventArgs e)
+    {
+        base.OnGotKeyboardFocus(e);
+        if (IsKeyboardMode && e.OldFocus is not null && e.NewFocus is TextBox box)
+            box.CaretIndex = box.Text.Length;
     }
 
     protected override void OnPreviewMouseDown(MouseButtonEventArgs e)

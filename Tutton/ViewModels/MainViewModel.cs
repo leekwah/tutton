@@ -18,10 +18,11 @@ public sealed class MainViewModel : ObservableObject
     private FontOption _selectedFont;
     private IReadOnlyList<FontOption> _fonts = [];
 
-    public MainViewModel(StateStore store, FontCatalog fontCatalog)
+    public MainViewModel(StateStore store, FontCatalog fontCatalog, SettingsViewModel settings)
     {
         _store = store;
         _fontCatalog = fontCatalog;
+        Settings = settings;
         _title = string.IsNullOrWhiteSpace(store.State.Title) ? DefaultTitle : store.State.Title;
         _isPinned = store.State.IsPinned;
         _selectedFont = fontCatalog.Find(store.State.Font);
@@ -34,6 +35,8 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public ObservableCollection<TodoItemViewModel> Items { get; } = [];
+
+    public SettingsViewModel Settings { get; }
 
     public ICommand AddCommand { get; }
     public ICommand DeleteCommand { get; }

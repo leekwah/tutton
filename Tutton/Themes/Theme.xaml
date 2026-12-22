@@ -40,6 +40,7 @@
     <CornerRadius x:Key="ButtonRadius">16</CornerRadius>
     <CornerRadius x:Key="CheckRadius">12</CornerRadius>
     <CornerRadius x:Key="FocusRadius">18</CornerRadius>
+    <CornerRadius x:Key="ItemFocusRadius">25</CornerRadius>
     <CornerRadius x:Key="MenuItemRadius">17</CornerRadius>
     <CornerRadius x:Key="ScrollRadius">3</CornerRadius>
     <Thickness x:Key="EdgeThickness">2</Thickness>

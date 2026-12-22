@@ -11,6 +11,14 @@
 
 데이터는 `%AppData%\TodoList\data.json`에 저장됩니다.
 
+## 설정
+
+제목줄의 톱니바퀴를 누르면 열립니다. 바꾼 값은 바로 저장됩니다.
+
+- **Windows 시작 시 자동 실행:** 기본값은 꺼짐. 지금 실행 중인 `Tutton.exe`의 경로를 현재 사용자의 `Run` 레지스트리 키에 적습니다. 폴더를 옮기면 다시 켜야 합니다.
+- **글꼴:** 포함한 글꼴과 PC에 설치된 글꼴 중에서 고릅니다.
+- **문구 설정:** 누르면 펼쳐집니다. 입력칸의 안내 문구와 할 일이 없을 때의 문구. 비우면 기본 문구로 돌아갑니다.
+
 ## 단축키
 
 | 키 | 동작 |
@@ -21,6 +29,7 @@
 | Space | 완료 표시, 버튼 누르기 |
 | Delete | 선택한 할 일 삭제 |
 | F2 | 제목 고치기 (Enter 저장, Esc 취소). 제목을 클릭해도 된다 |
+| Esc | 설정 화면에서 할 일로 돌아가기 |
 | Alt+방향키 | 창 옮기기 |
 | Alt+F4 | 트레이로 숨기기 |
 
@@ -38,7 +47,8 @@ Tutton/
 │  ├─ WindowPlacement.cs  화면 밖 판단(순수 계산)
 │  ├─ SingleInstance.cs   중복 실행 막기
 │  ├─ TrayIcon.cs         NotifyIcon
-│  └─ FontCatalog.cs      포함한 글꼴 + PC 글꼴 목록
+│  ├─ FontCatalog.cs      포함한 글꼴 + PC 글꼴 목록
+│  └─ StartupRegistration.cs  Windows 시작 시 자동 실행(레지스트리)
 ├─ Controls/
 │  ├─ InsetSurface.cs     안으로 들어간 면을 그리는 요소
 │  └─ EnterInput.cs       한글 조합이 끝난 뒤 Enter 처리
