@@ -391,53 +391,23 @@
         </Setter>
     </Style>
 
-    <!-- 읽기만 하는 긴 글. 라이선스 버튼이 눌린 동안만 보인다. -->
-    <Style x:Key="NoticeBox" TargetType="TextBox">
-        <Setter Property="Visibility" Value="Collapsed" />
-        <Setter Property="IsReadOnly" Value="True" />
-        <Setter Property="IsUndoEnabled" Value="False" />
-        <Setter Property="TextWrapping" Value="Wrap" />
-        <Setter Property="FontFamily" Value="Malgun Gothic" />
-        <Setter Property="FontSize" Value="11" />
-        <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="TextBox">
-                    <ScrollViewer x:Name="PART_ContentHost" Style="{StaticResource ThinScrollViewer}" Padding="0,0,10,0" />
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-        <Style.Triggers>
-            <DataTrigger Binding="{Binding IsChecked, ElementName=LicenseButton}" Value="True">
-                <Setter Property="Visibility" Value="Visible" />
-            </DataTrigger>
-        </Style.Triggers>
-    </Style>
-
     <Style x:Key="FontListItem" TargetType="ListBoxItem">
         <Setter Property="FocusVisualStyle" Value="{StaticResource MenuItemFocusRing}" />
         <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ListBoxItem">
-                    <StackPanel>
-                        <TextBlock x:Name="Header" Text="{Binding GroupHeader}" Margin="12,6,12,3" IsHitTestVisible="False"
-                                   FontFamily="Malgun Gothic" FontSize="13" Foreground="{StaticResource DoneTextBrush}" />
-                        <Border x:Name="Row" Height="34" Padding="12,0,10,0" Background="Transparent"
-                                CornerRadius="{StaticResource MenuItemRadius}">
-                            <DockPanel>
-                                <Path x:Name="Mark" DockPanel.Dock="Right" Style="{StaticResource IconPath}" StrokeThickness="2.4"
-                                      Data="M0,4 L3.4,7.4 L9.8,0" VerticalAlignment="Center" Margin="8,0,0,0" Visibility="Hidden" />
-                                <TextBlock Text="{Binding Name}" FontFamily="{Binding Family}" FontSize="{Binding Size}"
-                                           Foreground="{StaticResource TextBrush}" VerticalAlignment="Center"
-                                           TextTrimming="CharacterEllipsis" />
-                            </DockPanel>
-                        </Border>
-                    </StackPanel>
+                    <Border x:Name="Row" Height="34" Padding="12,0,10,0" Background="Transparent"
+                            CornerRadius="{StaticResource MenuItemRadius}">
+                        <DockPanel>
+                            <Path x:Name="Mark" DockPanel.Dock="Right" Style="{StaticResource IconPath}" StrokeThickness="2.4"
+                                  Data="M0,4 L3.4,7.4 L9.8,0" VerticalAlignment="Center" Margin="8,0,0,0" Visibility="Hidden" />
+                            <TextBlock Text="{Binding Name}" FontFamily="{Binding Family}" FontSize="{Binding Size}"
+                                       Foreground="{StaticResource TextBrush}" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                    </Border>
                     <ControlTemplate.Triggers>
-                        <DataTrigger Binding="{Binding GroupHeader}" Value="{x:Null}">
-                            <Setter TargetName="Header" Property="Visibility" Value="Collapsed" />
-                        </DataTrigger>
                         <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
                             <Setter TargetName="Row" Property="Background" Value="{StaticResource HoverBrush}" />
                         </Trigger>
@@ -475,47 +445,6 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ListBox">
                     <ItemsPresenter />
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
-    <!-- 색 조합 한 줄: 이름, 여섯 색, 고른 표시 -->
-    <Style x:Key="ColorSetItem" TargetType="ListBoxItem">
-        <Setter Property="FocusVisualStyle" Value="{StaticResource MenuItemFocusRing}" />
-        <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="ListBoxItem">
-                    <Border x:Name="Row" Height="34" Padding="12,0,10,0" Background="Transparent"
-                            CornerRadius="{StaticResource MenuItemRadius}">
-                        <DockPanel>
-                            <Path x:Name="Mark" DockPanel.Dock="Right" Style="{StaticResource IconPath}" StrokeThickness="2.4"
-                                  Data="M0,4 L3.4,7.4 L9.8,0" VerticalAlignment="Center" Margin="8,0,0,0" Visibility="Hidden" />
-                            <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Colors}" Focusable="False" VerticalAlignment="Center">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <StackPanel Orientation="Horizontal" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Ellipse Width="12" Height="12" Margin="4,0,0,0" Fill="{Binding Line}" />
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <TextBlock Text="{Binding Name}" Foreground="{StaticResource TextBrush}" VerticalAlignment="Center"
-                                       TextTrimming="CharacterEllipsis" />
-                        </DockPanel>
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Row" Property="Background" Value="{StaticResource HoverBrush}" />
-                        </Trigger>
-                        <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

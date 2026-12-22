@@ -3,7 +3,7 @@ using System.Windows.Media;
 
 namespace Tutton.Services;
 
-/// <summary>내 색을 만들 때 쓰는 순수 계산. 색 값 읽기, 색상과 선명함과 밝기로 나누기, 읽히는 글자색 찾기.</summary>
+/// <summary>색을 만들 때 쓰는 순수 계산. 색 값 읽기, 색상과 선명함과 밝기로 나누기, 읽히는 글자색 찾기.</summary>
 public static class ColorMath
 {
     /// <summary>웹 접근성 지침(WCAG)이 보통 크기의 글자에 권하는 가장 낮은 명도 대비.</summary>

@@ -3,8 +3,8 @@ using Tutton.Services;
 
 namespace Tutton.ViewModels;
 
-/// <summary>내 색을 만드는 창의 값. 네모판, 색상 막대, 색 값 칸이 모두 같은 색을 가리키게 맞춘다.</summary>
-public sealed class ColorMakerViewModel(SettingsViewModel settings) : ObservableObject
+/// <summary>색을 만들거나 고치는 창의 값. 네모판, 색상 막대, 색 값 칸이 모두 같은 색을 가리키게 맞춘다.</summary>
+public sealed class ColorMakerViewModel(ColorPalette palette) : ObservableObject
 {
     private double _hue;
     private double _saturation;
@@ -53,8 +53,8 @@ public sealed class ColorMakerViewModel(SettingsViewModel settings) : Observable
     /// <summary>판이나 막대를 움직였을 때.</summary>
     private void Mix()
     {
-        Color = settings.MakeColor(ColorMath.FromHsv(_hue, _saturation, 1 - _darkness));
-        _hex = Color.Key;
+        Color = palette.Preview(ColorMath.FromHsv(_hue, _saturation, 1 - _darkness));
+        _hex = ColorMath.ToHex(Color.Value);
         OnPropertyChanged(nameof(Hex));
         OnPropertyChanged(nameof(PureHue));
     }
@@ -64,7 +64,7 @@ public sealed class ColorMakerViewModel(SettingsViewModel settings) : Observable
     {
         var (hue, saturation, value) = ColorMath.ToHsv(color);
         (_hue, _saturation, _darkness) = (hue, saturation, 1 - value);
-        Color = settings.MakeColor(color);
+        Color = palette.Preview(color);
         OnPropertyChanged(nameof(Hue));
         OnPropertyChanged(nameof(Saturation));
         OnPropertyChanged(nameof(Darkness));

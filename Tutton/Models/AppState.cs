@@ -31,13 +31,14 @@ public sealed class AppState
     /// <summary>선택한 글꼴의 <c>FontOption.Key</c>. null이면 기본 글꼴.</summary>
     public string? Font { get; set; }
 
-    /// <summary>고른 색 조합의 <c>ColorSet.Key</c>. null이면 기본 조합.</summary>
-    public string? ColorSet { get; set; }
 
     /// <summary>할 일 색 띠의 굵기(1~3). null이면 보통(2).</summary>
     public int? LineWidth { get; set; }
 
-    /// <summary>사용자가 만든 색("#5DAFA0"). 색 고르는 창에 나오는 순서다. 만든 적이 없으면 null.</summary>
+    /// <summary>할 일에 칠할 수 있는 색. 색 고르는 창에 나오는 순서다. 추가하거나 고치거나 지운 적이 없으면 null이고 기본 색을 쓴다.</summary>
+    public List<SavedColor>? Colors { get; set; }
+
+    /// <summary>예전 파일의 "내 색". <see cref="Colors"/>가 null일 때 읽기만 하고, 새로 저장하면 비운다.</summary>
     public List<string>? MyColors { get; set; }
 }
 
@@ -46,6 +47,15 @@ public sealed class TodoItem
     public string Text { get; set; } = "";
     public bool IsDone { get; set; }
 
-    /// <summary>색의 자리 이름(red, blue 등)이나 내 색의 값("#5DAFA0"). 색이 없으면 null.</summary>
+    /// <summary>칠한 색의 <see cref="SavedColor.Key"/>. 색이 없으면 null.</summary>
     public string? Color { get; set; }
+}
+
+public sealed class SavedColor
+{
+    /// <summary>할 일이 색을 가리키는 이름. 기본 색은 red, blue 등이고 추가한 색은 처음 만들 때의 값이다.</summary>
+    public string Key { get; set; } = "";
+
+    /// <summary>지금 색("#5DAFA0"). 색을 고치면 이것만 바뀐다.</summary>
+    public string Value { get; set; } = "";
 }

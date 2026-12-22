@@ -36,9 +36,9 @@ public partial class App : Application
             return;
         }
 
-        var settings = new SettingsViewModel(store, new StartupRegistration(), (ColorSet[])FindResource("ColorSets"),
-            (System.Windows.Media.Color)FindResource("SurfaceColor"));
-        _window = new MainWindow(new MainViewModel(store, new FontCatalog(), settings), store);
+        var settings = new SettingsViewModel(store, new StartupRegistration());
+        var palette = new ColorPalette(store, (TodoColor[])FindResource("DefaultColors"), (System.Windows.Media.Color)FindResource("SurfaceColor"));
+        _window = new MainWindow(new MainViewModel(store, new FontCatalog(), settings, palette), store);
         _window.Closed += (_, _) => Shutdown(); // ShutdownMode가 OnExplicitShutdown이라 창이 닫혀도 저절로 끝나지 않는다.
         _tray = new TrayIcon(open: _window.ShowAndActivate, exit: ExitApp);
         store.SaveFailed += ex => _tray?.Notify("저장하지 못했습니다", ex.Message);

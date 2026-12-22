@@ -24,6 +24,7 @@ public partial class MainWindow : Window
     private bool _placedByKeyboard;
     private Point _titlePressedAt;
     private TodoItemViewModel? _coloringItem;
+    private TodoColor? _editingColor;
     private ColorFilter _shownFilter;
     private readonly TextBox _editBox;
     private TodoItemViewModel? _editingItem;
@@ -479,25 +480,31 @@ public partial class MainWindow : Window
     }
 
     private void SettingsButton_Unchecked(object sender, RoutedEventArgs e) =>
-        ColorsButton.IsChecked = HintsButton.IsChecked = LicenseButton.IsChecked = false;
+        GeneralButton.IsChecked = ColorsButton.IsChecked = HintsButton.IsChecked = false;
 
     /// <summary>글꼴이 크면 펼친 칸이 창 아래로 넘칠 수 있으므로 보이는 곳까지 스크롤한다.</summary>
+    private void GeneralButton_Checked(object sender, RoutedEventArgs e)
+    {
+        GeneralPanel.UpdateLayout();
+        GeneralPanel.BringIntoView();
+    }
+
     private void ColorsButton_Checked(object sender, RoutedEventArgs e)
     {
         ColorsPanel.UpdateLayout();
         ColorsPanel.BringIntoView();
     }
 
+    private void RestoreColorsButton_Click(object sender, RoutedEventArgs e)
+    {
+        _viewModel.Palette.RestoreDefaults();
+        ColorsButton.Focus(); // 버튼이 사라지므로 포커스를 옮겨 둔다.
+    }
+
     private void HintsButton_Checked(object sender, RoutedEventArgs e)
     {
         HintsPanel.UpdateLayout();
         HintsPanel.BringIntoView();
-    }
-
-    private void LicenseButton_Checked(object sender, RoutedEventArgs e)
-    {
-        LicenseBox.UpdateLayout();
-        LicenseBox.BringIntoView();
     }
 
     private void SaveHints()
@@ -561,7 +568,7 @@ public partial class MainWindow : Window
     {
         IsKeyboardMode = true;
 
-        if (e.Key == Key.F2 && !ClosePrompt.IsVisible)
+        if (e.Key == Key.F2 && !ClosePrompt.IsVisible && !ColorPopup.IsOpen)
         {
             // 할 일에 포커스가 있으면 그 할 일을, 아니면 제목을 고친다.
             if (RowIndexOf(Keyboard.FocusedElement) is >= 0 and var index)
@@ -640,9 +647,7 @@ public partial class MainWindow : Window
         if (index < 0 || e.OriginalSource == _editBox) // 고치는 중의 방향키와 Delete는 글자에 쓴다.
             return;
 
-        // 키보드에서 우클릭에 해당하는 키. F10은 Alt처럼 Key.System으로 온다.
-        if (e.Key == Key.Apps
-            || (e.Key == Key.System && e.SystemKey == Key.F10 && Keyboard.Modifiers == ModifierKeys.Shift))
+        if (IsMenuKey(e))
         {
             OpenColorPopup(index);
             e.Handled = true;
@@ -669,6 +674,10 @@ public partial class MainWindow : Window
         }
         e.Handled = true;
     }
+
+    /// <summary>키보드에서 우클릭에 해당하는 메뉴 키나 Shift+F10인지. F10은 Alt처럼 Key.System으로 온다.</summary>
+    private static bool IsMenuKey(KeyEventArgs e) => e.Key == Key.Apps
+        || (e.Key == Key.System && e.SystemKey == Key.F10 && Keyboard.Modifiers == ModifierKeys.Shift);
 
     private void TodoItems_Click(object sender, RoutedEventArgs e)
     {
@@ -740,9 +749,8 @@ public partial class MainWindow : Window
     {
         _coloringItem = item;
         ShowMaker(false);
-        TodoColor?[] colors = [null, .. _viewModel.Settings.ColorSet.Colors];
+        TodoColor?[] colors = [null, .. _viewModel.Palette.Colors];
         ColorChoices.ItemsSource = colors.Select(c => new ColorChoice(c, c == item.Color))
-            .Concat(_viewModel.Settings.MyColors.Select(c => new ColorChoice(c, c == item.Color, IsMine: true)))
             .Append(new ColorChoice(null, IsAdd: true))
             .ToList();
         ColorName.Text = item.Color?.Name ?? "";
@@ -751,7 +759,7 @@ public partial class MainWindow : Window
     private void ColorPanel_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
         if (e.NewFocus is Button { DataContext: ColorChoice choice })
-            ColorName.Text = choice.IsMine ? $"{choice.Color!.Key} · {(IsKeyboardMode ? "Delete로" : "우클릭하면")} 빼기" : choice.Name;
+            ColorName.Text = choice.Color is null ? choice.Name : $"{choice.Name} · 우클릭하면 고치기";
     }
 
     /// <summary>MouseEnter가 아니라 MouseMove라서, 창이 커서 밑에 떴다는 이유만으로 고르던 색이 바뀌지 않는다.</summary>
@@ -764,17 +772,17 @@ public partial class MainWindow : Window
     private void ColorPanel_Click(object sender, RoutedEventArgs e)
     {
         if (e.OriginalSource is not Button { DataContext: ColorChoice choice })
-            return; // 내 색 만들기의 추가와 취소는 따로 처리한다.
+            return; // 색을 만들고 고치는 버튼은 따로 처리한다.
         if (choice.IsAdd)
-            OpenMaker();
+            OpenMaker(null);
         else
             PaintAndClose(choice.Color);
     }
 
     private void ColorPanel_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
     {
-        if (e.OriginalSource is FrameworkElement { DataContext: ColorChoice choice })
-            RemoveMyColor(choice);
+        if (e.OriginalSource is FrameworkElement { DataContext: ColorChoice { Color: { } color } })
+            OpenMaker(color);
         e.Handled = !HexBox.IsMouseOver; // 색 값 칸에서는 붙여넣기 등이 있는 기본 메뉴가 뜬다.
     }
 
@@ -786,21 +794,43 @@ public partial class MainWindow : Window
             CloseColorPopup();
         else if (e.Key == Key.Enter && MakerPanel.IsVisible && e.OriginalSource is not Button)
             MakeColor();
-        else if (e.Key == Key.Delete && e.OriginalSource is Button { DataContext: ColorChoice { IsMine: true } choice })
-            RemoveMyColor(choice);
+        else if (IsMenuKey(e) && e.OriginalSource is Button { DataContext: ColorChoice { Color: { } editing } })
+            OpenMaker(editing);
+        else if (e.Key == Key.Delete && e.OriginalSource is Button { DataContext: ColorChoice { Color: { } deleting } })
+            DeleteColor(deleting);
+        else if (e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control && ChoicesPanel.IsVisible && _viewModel.UndoesColor)
+            UndoDeleteColor();
         else
             return;
         e.Handled = true;
     }
 
-    private void RemoveMyColor(ColorChoice choice)
+    private void DeleteColor(TodoColor color)
     {
-        if (!choice.IsMine || _coloringItem is not { } item)
+        var index = 1 + _viewModel.Palette.Colors.ToList().IndexOf(color); // 맨 앞은 "색 없음"이다.
+        _viewModel.DeleteColor(color);
+        ReturnToChoices(index); // 뒤에 있던 색이나 "+"가 그 자리로 온다.
+        ColorName.Text = "지웠어요 · Ctrl+Z로 되돌리기";
+    }
+
+    private void UndoDeleteColor()
+    {
+        var before = _viewModel.Palette.Colors.ToHashSet();
+        _viewModel.UndoDelete();
+        ReturnToChoices(1 + _viewModel.Palette.Colors.ToList().FindIndex(c => !before.Contains(c)));
+    }
+
+    /// <summary>색 목록이 바뀐 뒤에 색 고르는 창을 새로 채운다.</summary>
+    private void ReturnToChoices(int index)
+    {
+        if (_coloringItem is not { } item)
             return;
-        var index = ColorChoices.Items.IndexOf(choice);
-        _viewModel.Settings.RemoveMyColor(choice.Color!);
         FillColorPopup(item);
-        FocusChoice(index); // 뒤에 있던 색이나 "+"가 그 자리로 온다.
+        // 전체 보기로 돌아가면 줄이 새로 만들어진다. 창이 없어진 줄에 붙어 있지 않게 새 줄로 옮긴다.
+        TodoItems.UpdateLayout();
+        if (TodoItems.ItemContainerGenerator.ContainerFromItem(item) is UIElement row && row != ColorPopup.PlacementTarget)
+            ColorPopup.PlacementTarget = row;
+        FocusChoice(index);
     }
 
     private void PaintAndClose(TodoColor? color)
@@ -822,7 +852,7 @@ public partial class MainWindow : Window
             FocusRow(TodoItems.Items.IndexOf(item));
     }
 
-    // ───────── 내 색 만들기 ─────────
+    // ───────── 색 만들기와 고치기 ─────────
 
     private void ShowMaker(bool show)
     {
@@ -830,34 +860,51 @@ public partial class MainWindow : Window
         ChoicesPanel.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    /// <summary>지금 이 할 일의 색에서 시작한다. 색이 없으면 색 조합의 첫 색에서 시작한다.</summary>
-    private void OpenMaker()
+    /// <param name="editing">고칠 색. null이면 새 색을 만들고, 지금 이 할 일의 색에서 시작한다.</param>
+    private void OpenMaker(TodoColor? editing)
     {
-        var from = _coloringItem?.Color ?? _viewModel.Settings.ColorSet.Colors[0];
-        _viewModel.ColorMaker.Start(((SolidColorBrush)from.Line!).Color);
+        _editingColor = editing;
+        var from = editing ?? _coloringItem?.Color ?? _viewModel.Palette.Colors.FirstOrDefault();
+        _viewModel.ColorMaker.Start(from?.Value ?? Colors.Gray);
         MakerPreview.Text = _coloringItem?.Text;
+        MakeButton.Content = editing is null ? "추가" : "저장";
+        DeleteColorButton.Visibility = editing is null ? Visibility.Collapsed : Visibility.Visible;
         ShowMaker(true);
         ColorPanel.UpdateLayout();
         ShadePad.Focus();
     }
 
+    /// <summary>만들던 것을 버리고, 고치던 색이나 "+"로 돌아간다.</summary>
     private void CloseMaker()
     {
         ShowMaker(false);
-        FocusChoice(ColorChoices.Items.Count - 1); // "+"로 돌아간다.
+        FocusChoice(_editingColor is null ? ColorChoices.Items.Count - 1 : 1 + _viewModel.Palette.Colors.ToList().IndexOf(_editingColor));
     }
 
+    /// <summary>새 색은 이 할 일에 바로 칠하고 닫는다. 고친 색은 그 색을 쓰는 할 일이 모두 따라 바뀐다.</summary>
     private void MakeColor()
     {
-        if (_viewModel.ColorMaker.Color is not { } color)
+        if (_viewModel.ColorMaker.Color is not { } made)
             return;
-        _viewModel.Settings.AddMyColor(color);
-        PaintAndClose(color);
+        if (_editingColor is not { } editing)
+        {
+            PaintAndClose(_viewModel.Palette.Add(made.Value));
+            return;
+        }
+        var index = 1 + _viewModel.Palette.Colors.ToList().IndexOf(editing);
+        _viewModel.Palette.Change(editing, made.Value);
+        ReturnToChoices(index);
     }
 
     private void MakeButton_Click(object sender, RoutedEventArgs e) => MakeColor();
 
     private void CancelMakeButton_Click(object sender, RoutedEventArgs e) => CloseMaker();
+
+    private void DeleteColorButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_editingColor is { } editing)
+            DeleteColor(editing);
+    }
 
     // ───────── 글꼴 목록 ─────────
 

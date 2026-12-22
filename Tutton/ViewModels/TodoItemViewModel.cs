@@ -33,14 +33,14 @@ public sealed class TodoItemViewModel(string text, bool isDone = false, string? 
         set => Set(ref _isDone, value);
     }
 
-    /// <summary>고른 색의 자리 이름. 색이 없으면 null. 저장되는 값이다.</summary>
+    /// <summary>고른 색의 이름(<see cref="TodoColor.Key"/>). 색이 없으면 null. 저장되는 값이다.</summary>
     public string? ColorKey
     {
         get => _colorKey;
         set => Set(ref _colorKey, value);
     }
 
-    /// <summary>지금 색 조합에서 <see cref="ColorKey"/>에 해당하는 실제 색. MainViewModel이 맞춰 준다.</summary>
+    /// <summary>색 목록에서 <see cref="ColorKey"/>에 해당하는 실제 색. MainViewModel이 맞춰 준다.</summary>
     public TodoColor? Color
     {
         get => _color;

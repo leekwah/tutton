@@ -14,7 +14,7 @@ public sealed class MainViewModel : ObservableObject
 
     private readonly StateStore _store;
     private readonly FontCatalog _fontCatalog;
-    private readonly Stack<Deletion> _deletions = new();
+    private readonly Stack<UndoStep> _undoSteps = new();
     private string _title;
     private bool _isPinned;
     private FontOption _selectedFont;
@@ -23,12 +23,13 @@ public sealed class MainViewModel : ObservableObject
     private string? _filterKey;
     private bool _isFilterOpen;
 
-    public MainViewModel(StateStore store, FontCatalog fontCatalog, SettingsViewModel settings)
+    public MainViewModel(StateStore store, FontCatalog fontCatalog, SettingsViewModel settings, ColorPalette palette)
     {
         _store = store;
         _fontCatalog = fontCatalog;
         Settings = settings;
-        ColorMaker = new ColorMakerViewModel(settings);
+        Palette = palette;
+        ColorMaker = new ColorMakerViewModel(palette);
         _title = string.IsNullOrWhiteSpace(store.State.Title) ? DefaultTitle : store.State.Title;
         _isPinned = store.State.IsPinned;
         _selectedFont = fontCatalog.Find(store.State.Font);
@@ -36,10 +37,8 @@ public sealed class MainViewModel : ObservableObject
         foreach (var item in store.State.Items)
             Items.Add(Track(new TodoItemViewModel(item.Text, item.IsDone, item.Color)));
 
-        settings.PropertyChanged += (_, e) =>
+        palette.Changed += () =>
         {
-            if (e.PropertyName != nameof(SettingsViewModel.ColorSet))
-                return;
             foreach (var item in Items)
                 ApplyColor(item);
             UpdateFilters();
@@ -61,7 +60,9 @@ public sealed class MainViewModel : ObservableObject
 
     public SettingsViewModel Settings { get; }
 
-    /// <summary>내 색을 만드는 창의 값.</summary>
+    public ColorPalette Palette { get; }
+
+    /// <summary>색을 만들거나 고치는 창의 값.</summary>
     public ColorMakerViewModel ColorMaker { get; }
 
     public ICommand AddCommand { get; }
@@ -166,10 +167,9 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>지금 쓰는 색을 다시 모은다. 보고 있던 색의 할 일이 모두 없어졌으면 전체 보기로 돌아간다.</summary>
     private void UpdateFilters()
     {
-        var used = Items.Select(i => i.Color).OfType<TodoColor>().Distinct().ToList();
-        // 색 고르는 창과 같은 순서로 놓고, 그 창에서 뺀 내 색은 맨 뒤에 둔다.
-        var ordered = Settings.ColorSet.Colors.Concat(Settings.MyColors).Where(used.Contains).Union(used);
-        List<ColorFilter> filters = [new(null), .. ordered.Select(c => new ColorFilter(c))];
+        var used = Items.Select(i => i.Color).ToHashSet();
+        // 색 고르는 창과 같은 순서로 놓는다.
+        List<ColorFilter> filters = [new(null), .. Palette.Colors.Where(used.Contains).Select(c => new ColorFilter(c))];
         if (filters.SequenceEqual(_filters))
             return;
         if (filters.All(f => f.Color?.Key != _filterKey))
@@ -191,7 +191,7 @@ public sealed class MainViewModel : ObservableObject
             return;
         Items.Insert(0, Track(new TodoItemViewModel(text, colorKey: _filterKey)));
         // 맨 위에 하나가 들어가 모두 한 칸씩 밀렸으므로, 지운 것들이 돌아갈 자리도 함께 민다.
-        foreach (var deletion in _deletions)
+        foreach (var deletion in _undoSteps.OfType<Deletion>())
             deletion.Shift++;
         OnItemsChanged();
     }
@@ -212,18 +212,63 @@ public sealed class MainViewModel : ObservableObject
             item.PropertyChanged -= OnItemChanged;
             Items.RemoveAt(index);
         }
-        _deletions.Push(new Deletion(deleted));
+        _undoSteps.Push(new Deletion(deleted));
         OnItemsChanged();
     }
 
-    /// <summary>
-    /// 마지막으로 지운 것을 원래 자리에 되살리고, 보이는 할 일 중 몇 번째 줄인지 돌려준다. 되돌릴 것이 없으면 null.
-    /// 되살린 것이 걸러져 보이지 않으면 전체 보기로 돌아간다.
-    /// </summary>
-    public int? UndoDelete()
+    /// <summary>색을 목록에서 지운다. 그 색을 쓰던 할 일은 색만 없어지고 남는다. 되돌리면 색과 칠한 것이 함께 돌아온다.</summary>
+    public void DeleteColor(TodoColor color)
     {
-        if (!_deletions.TryPop(out var deletion))
+        List<TodoItemViewModel> painted = [.. Items.Where(i => i.ColorKey == color.Key)];
+        Repaint(painted, null);
+        _undoSteps.Push(new ColorDeletion(color, Palette.Remove(color), painted));
+    }
+
+    /// <summary>다음에 되돌릴 것이 색인지. 색 고르는 창에서는 색만 되돌린다.</summary>
+    public bool UndoesColor => _undoSteps.TryPeek(out var step) && step is ColorDeletion;
+
+    /// <summary>
+    /// 마지막으로 지운 할 일이나 색을 되살리고, 돌아온 할 일이 보이는 줄 중 몇 번째인지 돌려준다. 그런 할 일이 없으면 null.
+    /// 돌아온 것이 걸러져 보이지 않으면 전체 보기로 돌아간다.
+    /// </summary>
+    public int? UndoDelete() => _undoSteps.TryPop(out var step)
+        ? step switch
+        {
+            Deletion deletion => Undo(deletion),
+            ColorDeletion deletion => Undo(deletion),
+            _ => null,
+        }
+        : null;
+
+    private int? Undo(ColorDeletion deletion)
+    {
+        if (Palette.Find(deletion.Color.Key) is null) // 그사이 "기본 색 되돌리기"로 이미 돌아왔을 수 있다.
+            Palette.Insert(deletion.Index, deletion.Color);
+        // 그사이 지웠거나 다른 색을 칠한 할 일은 그대로 둔다.
+        List<TodoItemViewModel> painted = [.. deletion.Painted.Where(i => i.ColorKey is null && Items.Contains(i))];
+        if (painted.Count == 0)
             return null;
+        if (!painted.All(IsVisible))
+            ShowOnly(null);
+        Repaint(painted, deletion.Color.Key);
+        return VisibleItems.IndexOf(painted[0]);
+    }
+
+    /// <summary>여러 할 일의 색을 바꾸고 한 번만 저장한다.</summary>
+    private void Repaint(List<TodoItemViewModel> items, string? colorKey)
+    {
+        foreach (var item in items)
+        {
+            item.PropertyChanged -= OnItemChanged;
+            item.ColorKey = colorKey;
+            Track(item);
+        }
+        if (items.Count > 0)
+            OnItemsChanged();
+    }
+
+    private int Undo(Deletion deletion)
+    {
         // 작은 번호부터 넣어야 다음 번호가 지우기 전의 자리와 맞는다.
         foreach (var (index, item) in deletion.Rows)
             Items.Insert(index + deletion.Shift, Track(item));
@@ -240,7 +285,7 @@ public sealed class MainViewModel : ObservableObject
         return item;
     }
 
-    private void ApplyColor(TodoItemViewModel item) => item.Color = Settings.FindColor(item.ColorKey);
+    private void ApplyColor(TodoItemViewModel item) => item.Color = Palette.Find(item.ColorKey);
 
     private void OnItemChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -263,8 +308,19 @@ public sealed class MainViewModel : ObservableObject
             s.Items = [.. Items.Select(i => new TodoItem { Text = i.Text, IsDone = i.IsDone, Color = i.ColorKey })]);
     }
 
-    /// <summary>한 번에 지운 할 일들과 지우기 전의 자리. 앱을 끄면 사라진다.</summary>
-    private sealed class Deletion(List<(int Index, TodoItemViewModel Item)> rows)
+    /// <summary>Ctrl+Z 한 번으로 되돌릴 것. 앱을 끄면 사라진다.</summary>
+    private abstract class UndoStep;
+
+    /// <summary>지운 색과 있던 자리, 그 색을 쓰던 할 일들.</summary>
+    private sealed class ColorDeletion(TodoColor color, int index, List<TodoItemViewModel> painted) : UndoStep
+    {
+        public TodoColor Color { get; } = color;
+        public int Index { get; } = index;
+        public List<TodoItemViewModel> Painted { get; } = painted;
+    }
+
+    /// <summary>한 번에 지운 할 일들과 지우기 전의 자리.</summary>
+    private sealed class Deletion(List<(int Index, TodoItemViewModel Item)> rows) : UndoStep
     {
         public List<(int Index, TodoItemViewModel Item)> Rows { get; } = rows;
 
