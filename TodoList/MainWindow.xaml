@@ -1,0 +1,194 @@
+<!--
+    창은 360x440이고 그 안의 카드가 320x400이다. 바깥 20px은 그림자가 그려질 투명한 여백이다.
+    ClearTypeHint: 투명 창에서는 ClearType이 꺼지는데, 글자 뒤가 불투명하므로 다시 켜도 된다고 알려 준다.
+-->
+<Window x:Class="TodoList.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:c="clr-namespace:TodoList.Controls"
+        xmlns:local="clr-namespace:TodoList"
+        xmlns:vm="clr-namespace:TodoList.ViewModels"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance vm:MainViewModel}"
+        Title="할 일" Icon="Assets/app.ico"
+        Width="360" Height="440"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        Topmost="{Binding IsPinned}"
+        FontFamily="{Binding SelectedFont.Family}" FontSize="{Binding SelectedFont.Size}"
+        Foreground="{StaticResource TextBrush}"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display"
+        KeyboardNavigation.TabNavigation="Cycle">
+
+    <Window.Resources>
+        <!--
+            기본 Strikethrough는 글꼴 파일에 적힌 높이를 쓰는데, 푸어스토리는 그 값이 글자 위쪽이다.
+            글꼴과 상관없이 글자 가운데를 지나도록 기준선에서 글자 크기의 0.27배 위에 직접 긋는다.
+        -->
+        <TextDecorationCollection x:Key="DoneStrike">
+            <TextDecoration Location="Baseline" PenOffset="-0.27" PenOffsetUnit="FontRenderingEmSize"
+                            PenThicknessUnit="Pixel">
+                <TextDecoration.Pen>
+                    <Pen Brush="{StaticResource DoneTextBrush}" Thickness="1" />
+                </TextDecoration.Pen>
+            </TextDecoration>
+        </TextDecorationCollection>
+
+        <DataTemplate x:Key="TodoItemTemplate" DataType="{x:Type vm:TodoItemViewModel}">
+            <Grid x:Name="Row" MinHeight="42" Margin="0,0,0,10">
+                <Border Style="{StaticResource RaisedShadowLayer}" />
+                <Border Style="{StaticResource RaisedSurface}" />
+                <Grid Margin="11,6,8,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <CheckBox x:Name="Check" Style="{StaticResource TodoCheckBox}" VerticalAlignment="Center"
+                              IsChecked="{Binding IsDone}" AutomationProperties.Name="{Binding Text}" />
+                    <TextBlock x:Name="Label" Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center"
+                               Text="{Binding Text}" TextWrapping="Wrap">
+                        <!-- 애니메이션이 바꿀 브러시라서 공유 리소스 대신 항목마다 따로 만든다. -->
+                        <TextBlock.Foreground>
+                            <SolidColorBrush Color="{StaticResource TextColor}" />
+                        </TextBlock.Foreground>
+                    </TextBlock>
+                    <Button x:Name="Delete" Grid.Column="2" Style="{StaticResource DeleteButton}" Opacity="0"
+                            VerticalAlignment="Center" ToolTip="삭제"
+                            AutomationProperties.Name="{Binding Text, StringFormat={}{0} 삭제}"
+                            Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                            CommandParameter="{Binding}" />
+                </Grid>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsDone}" Value="True">
+                    <Setter TargetName="Label" Property="TextDecorations" Value="{StaticResource DoneStrike}" />
+                    <DataTrigger.EnterActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <ColorAnimation Storyboard.TargetName="Label" Duration="0:0:0.15"
+                                                Storyboard.TargetProperty="(TextBlock.Foreground).(SolidColorBrush.Color)"
+                                                To="{StaticResource DoneTextColor}" />
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </DataTrigger.EnterActions>
+                    <DataTrigger.ExitActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <ColorAnimation Storyboard.TargetName="Label" Duration="0:0:0.15"
+                                                Storyboard.TargetProperty="(TextBlock.Foreground).(SolidColorBrush.Color)"
+                                                To="{StaticResource TextColor}" />
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </DataTrigger.ExitActions>
+                </DataTrigger>
+                <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="Delete" Property="Opacity" Value="1" />
+                </Trigger>
+                <!-- 마우스로 체크해도 포커스는 남는다. 키보드를 쓰는 중일 때만 보여야 하므로 두 조건을 함께 본다. -->
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsKeyboardFocusWithin, ElementName=Row}" Value="True" />
+                        <Condition Binding="{Binding IsKeyboardMode, RelativeSource={RelativeSource AncestorType=local:MainWindow}}" Value="True" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter TargetName="Delete" Property="Opacity" Value="1" />
+                </MultiDataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid x:Name="Card" Margin="20">
+        <Border Background="{StaticResource SurfaceBrush}" CornerRadius="{StaticResource WindowRadius}"
+                Effect="{StaticResource WindowShadow}" />
+        <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource EdgeBrush}"
+                BorderThickness="{StaticResource EdgeThickness}" CornerRadius="{StaticResource WindowRadius}">
+            <DockPanel RenderOptions.ClearTypeHint="Enabled">
+
+                <!-- Background가 있어야 빈 곳에서도 마우스를 받아 창을 끌 수 있다. -->
+                <DockPanel x:Name="TitleBar" DockPanel.Dock="Top" Background="Transparent" LastChildFill="True"
+                           MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,13,14,6">
+                        <ToggleButton x:Name="FontButton" ToolTip="글꼴 선택" AutomationProperties.Name="글꼴 선택"
+                                      IsChecked="{Binding IsOpen, ElementName=FontPopup}">
+                            <ToggleButton.Style>
+                                <Style TargetType="ToggleButton" BasedOn="{StaticResource RoundButton}">
+                                    <Style.Triggers>
+                                        <!-- 열린 상태에서 버튼을 누르면 "바깥 클릭으로 닫힘" 직후 다시 열리는 것을 막는다. -->
+                                        <DataTrigger Binding="{Binding IsOpen, ElementName=FontPopup}" Value="True">
+                                            <Setter Property="IsHitTestVisible" Value="False" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ToggleButton.Style>
+                            <Path Style="{StaticResource IconPath}" Data="M0,1.4 H5.2 C5.2,5.4 3.2,8.4 0.2,10 M9,0 V11 M9,5.4 H12" />
+                        </ToggleButton>
+                        <ToggleButton x:Name="PinButton" Style="{StaticResource RoundButton}" ToolTip="항상 위"
+                                      AutomationProperties.Name="항상 위" IsChecked="{Binding IsPinned}">
+                            <Path Data="M1.5,0 H6.5 M2.3,0 V4.4 L0,7.4 H8 L5.7,4.4 V0 M4,7.6 V12.4">
+                                <Path.Style>
+                                    <Style TargetType="Path" BasedOn="{StaticResource IconPath}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                                                <Setter Property="Fill" Value="{StaticResource AccentBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Path.Style>
+                            </Path>
+                        </ToggleButton>
+                        <Button Style="{StaticResource RoundButton}" ToolTip="창 숨기기" AutomationProperties.Name="창 숨기기"
+                                Click="HideButton_Click">
+                            <Path Style="{StaticResource IconPath}" Data="M0,0 L8,8 M8,0 L0,8" />
+                        </Button>
+                    </StackPanel>
+                    <TextBlock Text="할 일" FontSize="21" Margin="20,13,0,6" VerticalAlignment="Center" />
+                </DockPanel>
+
+                <Grid DockPanel.Dock="Top" Margin="14,7,14,6">
+                    <TextBox x:Name="InputBox" Style="{StaticResource InputBox}" AutomationProperties.Name="새 할 일"
+                             PreviewKeyDown="InputBox_PreviewKeyDown" TextChanged="InputBox_TextChanged" />
+                    <TextBlock x:Name="Placeholder" Text="할 일을 적고 Enter" Margin="18,0" VerticalAlignment="Center"
+                               IsHitTestVisible="False" Foreground="{StaticResource PlaceholderBrush}" />
+                </Grid>
+
+                <Grid Margin="0,0,0,4">
+                    <ScrollViewer x:Name="ListScroll" Style="{StaticResource ThinScrollViewer}">
+                        <ItemsControl x:Name="TodoItems" ItemsSource="{Binding Items}" ItemTemplate="{StaticResource TodoItemTemplate}"
+                                      Margin="14,7,14,6" Focusable="False"
+                                      PreviewKeyDown="TodoItems_PreviewKeyDown" ButtonBase.Click="TodoItems_Click" />
+                    </ScrollViewer>
+                    <TextBlock Text="할 일이 없어요" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,24"
+                               IsHitTestVisible="False" Foreground="{StaticResource DoneTextBrush}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Items.Count}" Value="0">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+            </DockPanel>
+        </Border>
+
+        <!-- 카드의 오른쪽 위에 맞춘다. 가로 94 = 320 - 212(목록) - 14(여백). Popup은 자식의 Margin을 빼고 위치를 잡는다. -->
+        <Popup x:Name="FontPopup" Placement="Relative" PlacementTarget="{Binding ElementName=Card}"
+               HorizontalOffset="94" VerticalOffset="54" StaysOpen="False" AllowsTransparency="True"
+               Opened="FontPopup_Opened">
+            <Grid Margin="14" Width="212" MaxHeight="322" PreviewKeyDown="FontPopup_PreviewKeyDown">
+                <Border Background="{StaticResource SurfaceBrush}" CornerRadius="{StaticResource ItemRadius}"
+                        Effect="{StaticResource MenuShadow}" />
+                <Border Style="{StaticResource RaisedSurface}">
+                    <ListBox x:Name="FontListBox" Style="{StaticResource FontList}" RenderOptions.ClearTypeHint="Enabled"
+                             AutomationProperties.Name="글꼴"
+                             ItemsSource="{Binding Fonts}" SelectedItem="{Binding SelectedFont}" />
+                </Border>
+            </Grid>
+        </Popup>
+    </Grid>
+</Window>

@@ -1,0 +1,277 @@
+<!-- 컨트롤의 생김새. 값은 Theme.xaml에서 가져오고 여기에는 구조만 둔다. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="clr-namespace:TodoList.Controls">
+
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Theme.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <!-- 마지막 입력이 키보드일 때만 WPF가 이 테두리를 그린다. -->
+    <Style x:Key="FocusRing">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Border Margin="-4" BorderBrush="{StaticResource AccentBrush}" BorderThickness="2"
+                            CornerRadius="{StaticResource FocusRadius}" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="MenuItemFocusRing">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Border Height="34" VerticalAlignment="Bottom" BorderBrush="{StaticResource AccentBrush}"
+                            BorderThickness="2" CornerRadius="{StaticResource MenuItemRadius}" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="IconPath" TargetType="Path">
+        <Setter Property="Stroke" Value="{StaticResource AccentBrush}" />
+        <Setter Property="StrokeThickness" Value="1.7" />
+        <Setter Property="StrokeStartLineCap" Value="Round" />
+        <Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+    </Style>
+
+    <!--
+        튀어나온 면: 그림자를 만드는 Border와 내용을 담는 Border를 형제로 나눈다.
+        Effect를 건 요소는 자식까지 통째로 비트맵이 되기 때문에, 글자의 부모에 걸면 글자가 흐려진다.
+    -->
+    <Style x:Key="RaisedShadowLayer" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+        <Setter Property="CornerRadius" Value="{StaticResource ItemRadius}" />
+        <Setter Property="Effect" Value="{StaticResource RaisedShadow}" />
+    </Style>
+    <Style x:Key="RaisedSurface" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource EdgeBrush}" />
+        <Setter Property="BorderThickness" Value="{StaticResource EdgeThickness}" />
+        <Setter Property="CornerRadius" Value="{StaticResource ItemRadius}" />
+    </Style>
+
+    <Style x:Key="InsetBase" TargetType="c:InsetSurface">
+        <Setter Property="Fill" Value="{StaticResource InsetBrush}" />
+        <Setter Property="ShadowColor" Value="{StaticResource InsetShadowColor}" />
+        <Setter Property="HighlightColor" Value="{StaticResource InsetHighlightColor}" />
+    </Style>
+
+    <!-- 제목줄의 둥근 버튼. Button과 ToggleButton이 같은 템플릿을 쓴다. -->
+    <Style x:Key="RoundButton" TargetType="ButtonBase">
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Margin" Value="10,0,0,0" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ButtonBase">
+                    <Grid Background="Transparent">
+                        <Grid x:Name="Raised">
+                            <Border Background="{StaticResource ButtonBrush}" CornerRadius="{StaticResource ButtonRadius}"
+                                    Effect="{StaticResource RaisedShadow}" />
+                            <Border x:Name="Face" Background="{StaticResource ButtonBrush}"
+                                    CornerRadius="{StaticResource ButtonRadius}" />
+                        </Grid>
+                        <c:InsetSurface x:Name="Inset" Style="{StaticResource InsetBase}" Visibility="Collapsed"
+                                        CornerRadius="{StaticResource ButtonRadius}"
+                                        Stroke="{StaticResource EdgeBrush}" StrokeThickness="2" />
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Face" Property="Background" Value="{StaticResource ButtonHoverBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Raised" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="Inset" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="ToggleButton.IsChecked" Value="True">
+                            <Setter TargetName="Raised" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="Inset" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="DeleteButton" TargetType="Button">
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Face" Background="Transparent" CornerRadius="{StaticResource ButtonRadius}">
+                        <Path Style="{StaticResource IconPath}" Data="M0,0 L8,8 M8,0 L0,8"
+                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Face" Property="Background" Value="{StaticResource HoverBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="TodoCheckBox" TargetType="CheckBox">
+        <Setter Property="Width" Value="24" />
+        <Setter Property="Height" Value="24" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <Grid Background="Transparent">
+                        <c:InsetSurface Style="{StaticResource InsetBase}" Fill="{StaticResource CheckBoxBrush}"
+                                        CornerRadius="{StaticResource CheckRadius}" />
+                        <Path x:Name="Mark" Style="{StaticResource IconPath}" StrokeThickness="2.4" Visibility="Collapsed"
+                              Data="M0,4 L3.4,7.4 L9.8,0" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="InputBox" TargetType="TextBox">
+        <Setter Property="Height" Value="42" />
+        <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+        <Setter Property="CaretBrush" Value="{StaticResource AccentBrush}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Grid>
+                        <c:InsetSurface x:Name="Surface" Style="{StaticResource InsetBase}"
+                                        CornerRadius="{StaticResource ItemRadius}"
+                                        Stroke="{StaticResource EdgeBrush}" StrokeThickness="2" />
+                        <!-- 이름이 PART_ContentHost인 ScrollViewer 안에 WPF가 실제 편집 영역을 넣는다. -->
+                        <ScrollViewer x:Name="PART_ContentHost" Margin="15,0" VerticalAlignment="Center" Focusable="False" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Surface" Property="Stroke" Value="{StaticResource AccentBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 얇은 스크롤바. 내용 위에 겹쳐서, 생기거나 사라져도 항목 너비가 변하지 않는다. -->
+    <Style x:Key="ThinScrollBar" TargetType="ScrollBar">
+        <Setter Property="Width" Value="6" />
+        <Setter Property="MinWidth" Value="6" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ScrollBar">
+                    <Track x:Name="PART_Track" IsDirectionReversed="True">
+                        <Track.Thumb>
+                            <Thumb>
+                                <Thumb.Template>
+                                    <ControlTemplate TargetType="Thumb">
+                                        <Border x:Name="Bar" Background="{StaticResource ScrollThumbBrush}"
+                                                CornerRadius="{StaticResource ScrollRadius}" />
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Bar" Property="Background" Value="{StaticResource ScrollThumbHoverBrush}" />
+                                            </Trigger>
+                                            <Trigger Property="IsDragging" Value="True">
+                                                <Setter TargetName="Bar" Property="Background" Value="{StaticResource ScrollThumbHoverBrush}" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Thumb.Template>
+                            </Thumb>
+                        </Track.Thumb>
+                    </Track>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="ThinScrollViewer" TargetType="ScrollViewer">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+        <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ScrollViewer">
+                    <Grid>
+                        <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" Margin="{TemplateBinding Padding}"
+                                                CanContentScroll="{TemplateBinding CanContentScroll}" />
+                        <ScrollBar x:Name="PART_VerticalScrollBar" Style="{StaticResource ThinScrollBar}"
+                                   HorizontalAlignment="Right" Margin="0,4,2,14"
+                                   Maximum="{TemplateBinding ScrollableHeight}" ViewportSize="{TemplateBinding ViewportHeight}"
+                                   Value="{Binding VerticalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                   Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="FontListItem" TargetType="ListBoxItem">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource MenuItemFocusRing}" />
+        <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <StackPanel>
+                        <TextBlock x:Name="Header" Text="{Binding GroupHeader}" Margin="12,6,12,3" IsHitTestVisible="False"
+                                   FontFamily="Malgun Gothic" FontSize="13" Foreground="{StaticResource DoneTextBrush}" />
+                        <Border x:Name="Row" Height="34" Padding="12,0,10,0" Background="Transparent"
+                                CornerRadius="{StaticResource MenuItemRadius}">
+                            <DockPanel>
+                                <Path x:Name="Mark" DockPanel.Dock="Right" Style="{StaticResource IconPath}" StrokeThickness="2.4"
+                                      Data="M0,4 L3.4,7.4 L9.8,0" VerticalAlignment="Center" Margin="8,0,0,0" Visibility="Hidden" />
+                                <TextBlock Text="{Binding Name}" FontFamily="{Binding Family}" FontSize="{Binding Size}"
+                                           Foreground="{StaticResource TextBrush}" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                        </Border>
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding GroupHeader}" Value="{x:Null}">
+                            <Setter TargetName="Header" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                        <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Row" Property="Background" Value="{StaticResource HoverBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="FontList" TargetType="ListBox">
+        <Setter Property="ItemContainerStyle" Value="{StaticResource FontListItem}" />
+        <!-- 보이는 줄만 만들어서, 글꼴이 수백 개여도 그 글꼴들을 한꺼번에 읽지 않는다. -->
+        <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
+        <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
+        <Setter Property="VirtualizingPanel.ScrollUnit" Value="Pixel" />
+        <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBox">
+                    <ScrollViewer Style="{StaticResource ThinScrollViewer}" Padding="6,8,8,8"
+                                  CanContentScroll="{TemplateBinding ScrollViewer.CanContentScroll}">
+                        <ItemsPresenter />
+                    </ScrollViewer>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

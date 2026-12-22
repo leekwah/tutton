@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>TodoList</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <!-- 트레이 아이콘(NotifyIcon)과 모니터 정보(Screen)에만 사용 -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- WFO0003: DPI 설정을 WinForms API로 옮기라는 경고. 이 앱의 주체는 WPF라서 manifest가 맞다. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- WPF와 이름이 겹치는 Application, Button 등이 모호해지지 않게 자동 using에서 뺀다. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\app.ico" />
+    <!-- 와일드카드라서 글꼴 파일이 없어도 빌드되고, 그때는 맑은 고딕으로 표시된다. -->
+    <Resource Include="Assets\Fonts\*.ttf" />
+    <!-- OFL 글꼴은 라이선스 전문을 함께 배포해야 한다. -->
+    <Content Include="Assets\Fonts\OFL-*.txt" Link="Licenses\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

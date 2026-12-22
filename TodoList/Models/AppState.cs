@@ -1,0 +1,22 @@
+namespace TodoList.Models;
+
+/// <summary>data.json에 그대로 저장되는 앱의 전체 상태.</summary>
+public sealed class AppState
+{
+    public List<TodoItem> Items { get; set; } = [];
+
+    /// <summary>그림자 여백까지 포함한 창 왼쪽 위의 실제 화면 픽셀 좌표. 저장한 적이 없으면 null.</summary>
+    public int? WindowX { get; set; }
+    public int? WindowY { get; set; }
+
+    public bool IsPinned { get; set; }
+
+    /// <summary>선택한 글꼴의 <c>FontOption.Key</c>. null이면 기본 글꼴.</summary>
+    public string? Font { get; set; }
+}
+
+public sealed class TodoItem
+{
+    public string Text { get; set; } = "";
+    public bool IsDone { get; set; }
+}
