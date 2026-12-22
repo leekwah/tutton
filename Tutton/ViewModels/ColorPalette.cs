@@ -12,8 +12,8 @@ public sealed class ColorPalette : ObservableObject
 {
     private readonly StateStore _store;
     private readonly IReadOnlyList<TodoColor> _defaults;
-    private readonly Color _surface;
     private readonly List<TodoColor> _colors;
+    private Color _surface;
 
     /// <param name="defaults">기본 색. 값은 Themes/Theme.xaml의 DefaultColors에 있다.</param>
     /// <param name="surface">할 일의 바탕색. 만든 색의 글자가 이 위에서 읽히는지 본다.</param>
@@ -23,6 +23,17 @@ public sealed class ColorPalette : ObservableObject
         _defaults = defaults;
         _surface = surface;
         _colors = [.. (store.State.Colors is { } saved ? saved.Select(Load) : LoadOld(store.State)).OfType<TodoColor>().DistinctBy(c => c.Key)];
+    }
+
+    /// <summary>테마가 바뀌어 할 일의 바탕색이 달라졌을 때. 고른 색은 그대로 두고 글자색만 새 바탕에 맞춘다. 저장할 것은 없다.</summary>
+    public void UseSurface(Color surface)
+    {
+        if (surface == _surface)
+            return;
+        _surface = surface;
+        for (var i = 0; i < _colors.Count; i++)
+            _colors[i] = Make(_colors[i].Key, _colors[i].Value);
+        Changed?.Invoke();
     }
 
     /// <summary>색이 추가되거나 바뀌거나 없어졌을 때. 할 일에 입힌 색을 다시 찾아야 한다.</summary>
@@ -45,20 +56,20 @@ public sealed class ColorPalette : ObservableObject
         var key = hex;
         for (var n = 2; Find(key) is not null; n++)
             key = $"{hex}-{n}";
-        var added = Make(key, color);
-        Insert(_colors.Count, added);
-        return added;
+        Insert(_colors.Count, Make(key, color));
+        return _colors[^1];
     }
 
     public void Insert(int index, TodoColor color)
     {
-        _colors.Insert(Math.Min(index, _colors.Count), color);
+        // 되살리는 색은 지울 때의 테마에 맞춘 것일 수 있어서 글자색을 다시 정한다.
+        _colors.Insert(Math.Min(index, _colors.Count), Make(color.Key, color.Value));
         SaveAndNotify();
     }
 
     public void Change(TodoColor color, Color value)
     {
-        var index = _colors.IndexOf(color);
+        var index = IndexOf(color);
         if (index < 0 || color.Value == value)
             return;
         _colors[index] = Make(color.Key, value);
@@ -68,7 +79,7 @@ public sealed class ColorPalette : ObservableObject
     /// <summary>색을 빼고 있던 자리를 돌려준다. 그 색을 쓰던 할 일은 MainViewModel이 정리한다.</summary>
     public int Remove(TodoColor color)
     {
-        var index = _colors.IndexOf(color);
+        var index = IndexOf(color);
         if (index >= 0)
         {
             _colors.RemoveAt(index);
@@ -77,6 +88,9 @@ public sealed class ColorPalette : ObservableObject
         return index;
     }
 
+    /// <summary>색이 목록의 몇 번째인지. 테마가 바뀌면 목록이 새로 만들어지므로 Key로 찾는다.</summary>
+    public int IndexOf(TodoColor color) => _colors.FindIndex(c => c.Key == color.Key);
+
     /// <summary>기본 색 중에 고치거나 지운 것이 있는지.</summary>
     public bool CanRestoreDefaults => _defaults.Any(d => Find(d.Key)?.Value != d.Value);
 
@@ -84,7 +98,7 @@ public sealed class ColorPalette : ObservableObject
     public void RestoreDefaults()
     {
         _colors.RemoveAll(c => _defaults.Any(d => d.Key == c.Key));
-        _colors.InsertRange(0, _defaults);
+        _colors.InsertRange(0, _defaults.Select(d => Make(d.Key, d.Value)));
         SaveAndNotify();
     }
 
@@ -104,19 +118,18 @@ public sealed class ColorPalette : ObservableObject
 
     /// <summary>색 목록을 저장하지 않던 때의 파일. 기본 색에, 그때 "내 색"으로 추가했거나 할 일에 칠해 둔 색 값을 더한다.</summary>
     private IEnumerable<TodoColor?> LoadOld(AppState state) =>
-        _defaults.Concat((state.MyColors ?? []).Concat(state.Items.Select(i => i.Color)).Select(hex => Load(new SavedColor { Key = hex!, Value = hex! })));
+        _defaults.Select(d => Make(d.Key, d.Value)).Concat((state.MyColors ?? []).Concat(state.Items.Select(i => i.Color)).Select(hex => Load(new SavedColor { Key = hex!, Value = hex! })));
 
-    /// <summary>기본 색과 같은 값이면 이름과 글자색도 기본 색의 것을 쓴다. 아니면 글자를 읽힐 만큼 진하게 한다.</summary>
+    /// <summary>기본 색과 같은 값이면 이름과 글자색도 기본 색의 것을 쓴다. 그 글자색이 지금 바탕에서 읽히지 않거나 다른 색이면 읽히는 색을 찾는다.</summary>
     private TodoColor Make(string key, Color value)
     {
-        if (_defaults.FirstOrDefault(d => d.Value == value) is { } known)
-            return known.Key == key ? known : new TodoColor { Key = key, Name = known.Name, Line = known.Line, Text = known.Text };
+        var known = _defaults.FirstOrDefault(d => d.Value == value);
         return new TodoColor
         {
             Key = key,
-            Name = ColorMath.ToHex(value),
+            Name = known?.Name ?? ColorMath.ToHex(value),
             Line = Frozen(value),
-            Text = Frozen(ColorMath.Readable(value, _surface)),
+            Text = known is not null && ColorMath.IsReadable(known.Text.Color, _surface) ? known.Text : Frozen(ColorMath.Readable(value, _surface)),
         };
 
         static SolidColorBrush Frozen(Color c)

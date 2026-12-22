@@ -34,6 +34,14 @@ public sealed class AppState
     /// <summary>선택한 글꼴의 <c>FontOption.Key</c>. null이면 기본 글꼴.</summary>
     public string? Font { get; set; }
 
+    /// <summary>고른 테마의 <c>ThemeOption.Key</c>. null이면 기본 테마.</summary>
+    public string? Theme { get; set; }
+
+    /// <summary>포스트잇 테마의 종이 색. null이면 연노랑.</summary>
+    public string? NoteColor { get; set; }
+
+    /// <summary>Windows가 다크 모드일 때 다크 테마로 보일지.</summary>
+    public bool FollowWindows { get; set; }
 
     /// <summary>할 일 색 띠의 굵기(1~3). null이면 보통(2).</summary>
     public int? LineWidth { get; set; }

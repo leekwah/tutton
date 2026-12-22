@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Media;
 using Tutton.Services;
 using Tutton.ViewModels;
 
@@ -38,8 +39,16 @@ public partial class App : Application
             return;
         }
 
-        var settings = new SettingsViewModel(store, new StartupRegistration(), new UpdateViewModel(_updater));
-        var palette = new ColorPalette(store, (TodoColor[])FindResource("DefaultColors"), (System.Windows.Media.Color)FindResource("SurfaceColor"));
+        var settings = new SettingsViewModel(store, new StartupRegistration(), new UpdateViewModel(_updater),
+            (ThemeOption[])FindResource("Themes"), (NoteColor[])FindResource("NoteColors"), WindowsMode.IsDark());
+        var theme = new ThemeResources(Resources);
+        theme.Apply(settings.ThemeFiles);
+        var palette = new ColorPalette(store, (TodoColor[])FindResource("DefaultColors"), ItemBackColor);
+        settings.LookChanged += () =>
+        {
+            theme.Apply(settings.ThemeFiles);
+            palette.UseSurface(ItemBackColor);
+        };
         _window = new MainWindow(new MainViewModel(store, new FontCatalog(), settings, palette), store);
         _window.Closed += (_, _) => Shutdown(); // ShutdownMode가 OnExplicitShutdown이라 창이 닫혀도 저절로 끝나지 않는다.
         _tray = new TrayIcon(open: _window.ShowAndActivate, isTransparent: () => settings.Transparency > 0,
@@ -59,6 +68,9 @@ public partial class App : Application
         if (store.BackupPath is { } backup)
             _tray.Notify("저장 파일이 손상되어 새 목록으로 시작합니다", $"기존 파일은 {Path.GetFileName(backup)}로 남겨 두었습니다.");
     }
+
+    /// <summary>지금 테마에서 할 일 글자 뒤에 보이는 색.</summary>
+    private Color ItemBackColor => (Color)FindResource("ItemBackColor");
 
     /// <summary>
     /// 고치던 것을 저장하고 새 exe로 다시 켠다. 저장은 exe를 바꾸기 전에 한다.

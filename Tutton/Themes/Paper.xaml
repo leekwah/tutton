@@ -1,0 +1,89 @@
+<!-- 종이. 상자 대신 공책 줄로 나눈다. 고른 색은 그 줄의 색이 된다. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <Color x:Key="SurfaceColor">#FBF8F0</Color>
+    <Color x:Key="EdgeColor">#D8D0C0</Color>
+    <Color x:Key="ItemColor">#00FFFFFF</Color>
+    <Color x:Key="ItemBackColor">#F3EDDF</Color>
+    <Color x:Key="ButtonColor">#FBF8F0</Color>
+    <Color x:Key="ButtonHoverColor">#F0EADC</Color>
+    <Color x:Key="ChoiceColor">#FBF8F0</Color>
+    <Color x:Key="InsetColor">#F0EADC</Color>
+    <Color x:Key="InputColor">#00FFFFFF</Color>
+    <Color x:Key="FieldColor">#00FFFFFF</Color>
+    <Color x:Key="InputLineColor">#857C6C</Color>
+    <Color x:Key="CheckBoxColor">#00FFFFFF</Color>
+    <Color x:Key="CheckEdgeColor">#857C6C</Color>
+    <Color x:Key="HoverColor">#F0EADC</Color>
+    <Color x:Key="TextColor">#3B3732</Color>
+    <Color x:Key="DoneTextColor">#6E675D</Color>
+    <Color x:Key="PlaceholderColor">#6E675D</Color>
+    <Color x:Key="AccentColor">#3B3732</Color>
+    <Color x:Key="DoneItemColor">#F3EDDF</Color>
+    <Color x:Key="DividerColor">#C9BFAB</Color>
+    <Color x:Key="ScrollThumbColor">#CFC6B4</Color>
+    <Color x:Key="ScrollThumbHoverColor">#A79E8C</Color>
+    <Color x:Key="ScrimColor">#B8FBF8F0</Color>
+    <Color x:Key="InsetShadowColor">#00FFFFFF</Color>
+    <Color x:Key="InsetHighlightColor">#00FFFFFF</Color>
+    <Color x:Key="PanelEdgeColor">#C9BFAB</Color>
+    <Color x:Key="ButtonEdgeColor">#CFC6B4</Color>
+    <Color x:Key="PressedEdgeColor">#3B3732</Color>
+    <Color x:Key="GrooveColor">#D8D0C0</Color>
+    <Color x:Key="SliderFillColor">#8A8171</Color>
+    <Color x:Key="KnobColor">#FBF8F0</Color>
+    <Color x:Key="KnobHoverColor">#F0EADC</Color>
+    <Color x:Key="KnobEdgeColor">#3B3732</Color>
+
+    <!-- 할 일이 끝난 아래로 같은 간격의 줄을 잇는다. 높이는 ItemMinHeight와 같아야 한다. -->
+    <DrawingBrush x:Key="RuledBrush" TileMode="Tile" Viewport="0,0,46,46" ViewportUnits="Absolute" Viewbox="0,0,46,46" ViewboxUnits="Absolute">
+        <DrawingBrush.Drawing>
+            <GeometryDrawing Brush="#E6DFD0">
+                <GeometryDrawing.Geometry>
+                    <RectangleGeometry Rect="0,45,46,1" />
+                </GeometryDrawing.Geometry>
+            </GeometryDrawing>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+
+    <CornerRadius x:Key="WindowRadius">10</CornerRadius>
+    <CornerRadius x:Key="StripRadius">9,9,0,0</CornerRadius>
+    <CornerRadius x:Key="ItemRadius">0</CornerRadius>
+    <CornerRadius x:Key="ItemFocusRadius">8</CornerRadius>
+    <CornerRadius x:Key="EditRadius">6</CornerRadius>
+    <CornerRadius x:Key="PanelRadius">8</CornerRadius>
+    <CornerRadius x:Key="TileRadius">6</CornerRadius>
+    <CornerRadius x:Key="MenuItemRadius">6</CornerRadius>
+    <Thickness x:Key="EdgeThickness">1</Thickness>
+    <Thickness x:Key="ItemEdgeThickness">0,0,0,1</Thickness>
+    <Thickness x:Key="PanelEdgeThickness">1</Thickness>
+    <Thickness x:Key="TileEdgeThickness">1</Thickness>
+    <Thickness x:Key="ButtonEdgeThickness">1</Thickness>
+    <Thickness x:Key="KnobEdgeThickness">1</Thickness>
+    <Thickness x:Key="InputLineThickness">0,0,0,1</Thickness>
+    <sys:Double x:Key="InputEdgeThickness">0</sys:Double>
+    <sys:Double x:Key="InputFocusThickness">0</sys:Double>
+    <sys:Double x:Key="PressedEdgeThickness">1</sys:Double>
+    <sys:Double x:Key="CheckEdgeThickness">1</sys:Double>
+    <sys:Double x:Key="DoneEdgeThickness">0</sys:Double>
+
+    <sys:Double x:Key="ItemMinHeight">46</sys:Double>
+    <sys:Double x:Key="CheckSize">22</sys:Double>
+    <sys:Double x:Key="GrooveHeight">2</sys:Double>
+    <Thickness x:Key="ItemGap">0</Thickness>
+    <Thickness x:Key="DoneMargin">0,0,0,1</Thickness>
+    <Thickness x:Key="RowGap">0</Thickness>
+    <Thickness x:Key="ListMargin">14,7,14,0</Thickness>
+    <Thickness x:Key="ItemPadding">6,6,4,6</Thickness>
+    <Thickness x:Key="RowPadding">6,6,8,6</Thickness>
+    <Thickness x:Key="CheckRowPadding">6,6,6,6</Thickness>
+    <Thickness x:Key="InputPadding">4,0</Thickness>
+    <Thickness x:Key="FieldPadding">4,0</Thickness>
+    <Thickness x:Key="PlaceholderMargin">7,0</Thickness>
+
+    <!-- 그림자 없음 -->
+    <DropShadowEffect x:Key="RaisedShadow" Direction="270" ShadowDepth="0" BlurRadius="0" Opacity="0" Color="Black" />
+    <DropShadowEffect x:Key="WindowShadow" Direction="297" ShadowDepth="2.2" BlurRadius="6" Opacity="0.14" Color="#3C321E" />
+    <DropShadowEffect x:Key="MenuShadow" Direction="297" ShadowDepth="3" BlurRadius="9" Opacity="0.2" Color="#3C321E" />
+</ResourceDictionary>

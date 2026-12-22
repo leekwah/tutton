@@ -19,7 +19,7 @@
         WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
         Topmost="{Binding IsPinned}"
         FontFamily="{Binding SelectedFont.Family}" FontSize="{Binding SelectedFont.Size}"
-        Foreground="{StaticResource TextBrush}"
+        Foreground="{DynamicResource TextBrush}"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
         TextOptions.TextFormattingMode="Display"
         KeyboardNavigation.TabNavigation="Cycle">
@@ -36,18 +36,25 @@
         </TextDecorationCollection>
 
         <DataTemplate x:Key="TodoItemTemplate" DataType="{x:Type vm:TodoItemViewModel}">
-            <Grid x:Name="Row" MinHeight="42" Margin="0,0,0,10">
+            <Grid x:Name="Row" MinHeight="{DynamicResource ItemMinHeight}" Margin="{DynamicResource ItemGap}">
                 <Border x:Name="Shadow" Style="{StaticResource RaisedShadowLayer}" />
                 <Border x:Name="Surface" Style="{StaticResource RaisedSurface}" />
+                <!-- 완료한 동안 보이는 눌린 면. 체크하면 서서히 나타나고 그림자는 사라져서 줄이 안으로 들어간 것처럼 보인다. -->
+                <c:InsetSurface x:Name="Pressed" Style="{StaticResource InsetBase}" Opacity="0" Margin="{DynamicResource DoneMargin}"
+                                Fill="{DynamicResource DoneItemBrush}" CornerRadius="{DynamicResource ItemRadius}"
+                                Stroke="{DynamicResource EdgeBrush}" StrokeThickness="{DynamicResource DoneEdgeThickness}" />
                 <!-- 고치는 동안에는 새 할 일 입력칸처럼 안으로 들어간다. -->
                 <c:InsetSurface x:Name="EditSurface" Style="{StaticResource InsetBase}" Visibility="Collapsed"
-                                CornerRadius="{StaticResource ItemRadius}"
-                                Stroke="{StaticResource AccentBrush}" StrokeThickness="2" />
+                                CornerRadius="{DynamicResource EditRadius}"
+                                Stroke="{DynamicResource AccentBrush}" StrokeThickness="2" />
                 <!-- 고른 색의 띠. 굵기가 바뀌어도 글자가 움직이지 않도록 내용과 겹쳐 둔다. -->
-                <Border x:Name="ColorLine" Visibility="Collapsed" IsHitTestVisible="False" CornerRadius="{StaticResource ItemRadius}"
+                <Border x:Name="ColorLine" Visibility="Collapsed" IsHitTestVisible="False" CornerRadius="{DynamicResource ItemRadius}"
                         BorderBrush="{Binding Color.Line}"
                         BorderThickness="{Binding DataContext.Settings.LineThickness, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
-                <Grid Margin="11,6,8,6">
+                <Grid Margin="{DynamicResource ItemPadding}">
+                    <Grid.RenderTransform>
+                        <TranslateTransform x:Name="Push" />
+                    </Grid.RenderTransform>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
@@ -55,16 +62,13 @@
                     </Grid.ColumnDefinitions>
                     <CheckBox x:Name="Check" Style="{StaticResource TodoCheckBox}" VerticalAlignment="Center"
                               IsChecked="{Binding IsDone}" AutomationProperties.Name="{Binding AccessibleName}" />
+                    <!-- 띠가 없는 테마(미니멀)에서 띠를 대신해 체크를 두르는 고리 -->
+                    <Border x:Name="CheckRing" Visibility="Collapsed" IsHitTestVisible="False" VerticalAlignment="Center"
+                            Width="{DynamicResource CheckSize}" Height="{DynamicResource CheckSize}" CornerRadius="{DynamicResource CheckRadius}"
+                            BorderBrush="{Binding Color.Line}"
+                            BorderThickness="{Binding DataContext.Settings.RingThickness, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
                     <TextBlock x:Name="Label" Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center"
-                               Text="{Binding Text}" TextWrapping="Wrap">
-                        <!--
-                            애니메이션이 바꿀 브러시라서 공유 리소스 대신 항목마다 따로 만든다.
-                            색이 있는 할 일은 아래 HasColor 트리거가 브러시를 통째로 바꿔서 이 애니메이션의 영향을 받지 않는다.
-                        -->
-                        <TextBlock.Foreground>
-                            <SolidColorBrush x:Name="LabelBrush" Color="{StaticResource TextColor}" />
-                        </TextBlock.Foreground>
-                    </TextBlock>
+                               Text="{Binding Text}" TextWrapping="Wrap" c:SmoothText.Color="{DynamicResource TextBrush}" />
                     <!-- 고칠 때 MainWindow.xaml.cs가 입력칸 하나를 여기에 끼운다. TextBox가 글자 양옆에 두는 2만큼 여백을 줄였다. -->
                     <Decorator x:Name="EditSlot" Grid.Column="1" Margin="8,0,4,0" VerticalAlignment="Center" />
                     <Button x:Name="Delete" Grid.Column="2" Style="{StaticResource DeleteButton}" Opacity="0"
@@ -77,33 +81,46 @@
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding IsDone}" Value="True">
                     <Setter TargetName="Label" Property="TextDecorations" Value="{StaticResource DoneStrike}" />
-                    <Setter TargetName="ColorLine" Property="Opacity" Value="{StaticResource DoneLineOpacity}" />
+                    <Setter TargetName="ColorLine" Property="Opacity" Value="{DynamicResource DoneLineOpacity}" />
+                    <Setter TargetName="CheckRing" Property="Opacity" Value="{DynamicResource DoneLineOpacity}" />
+                    <Setter TargetName="Label" Property="c:SmoothText.Color" Value="{DynamicResource DoneTextBrush}" />
                     <DataTrigger.EnterActions>
                         <BeginStoryboard>
                             <Storyboard>
-                                <ColorAnimation Storyboard.TargetName="LabelBrush" Duration="0:0:0.15"
-                                                Storyboard.TargetProperty="Color" To="{StaticResource DoneTextColor}" />
+                                <DoubleAnimation Storyboard.TargetName="Pressed" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15" />
+                                <DoubleAnimation Storyboard.TargetName="Shadow" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15" />
+                                <DoubleAnimation Storyboard.TargetName="Push" Storyboard.TargetProperty="Y" To="1" Duration="0:0:0.15" />
                             </Storyboard>
                         </BeginStoryboard>
                     </DataTrigger.EnterActions>
                     <DataTrigger.ExitActions>
                         <BeginStoryboard>
                             <Storyboard>
-                                <ColorAnimation Storyboard.TargetName="LabelBrush" Duration="0:0:0.15"
-                                                Storyboard.TargetProperty="Color" To="{StaticResource TextColor}" />
+                                <DoubleAnimation Storyboard.TargetName="Pressed" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15" />
+                                <DoubleAnimation Storyboard.TargetName="Shadow" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15" />
+                                <DoubleAnimation Storyboard.TargetName="Push" Storyboard.TargetProperty="Y" To="0" Duration="0:0:0.15" />
                             </Storyboard>
                         </BeginStoryboard>
                     </DataTrigger.ExitActions>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding HasColor}" Value="True">
                     <Setter TargetName="ColorLine" Property="Visibility" Value="Visible" />
-                    <Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource SurfaceBrush}" />
-                    <Setter TargetName="Label" Property="Foreground" Value="{Binding Color.Text}" />
+                    <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource ItemBrush}" />
+                    <Setter TargetName="Label" Property="c:SmoothText.Color" Value="{Binding Color.Text}" />
                     <Setter TargetName="Check" Property="Foreground" Value="{Binding Color.Text}" />
                 </DataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding HasColor}" Value="True" />
+                        <Condition Binding="{Binding DataContext.Settings.HasRing, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Value="True" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter TargetName="CheckRing" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="Check" Property="BorderBrush" Value="Transparent" />
+                </MultiDataTrigger>
                 <DataTrigger Binding="{Binding IsEditing}" Value="True">
                     <Setter TargetName="Shadow" Property="Visibility" Value="Collapsed" />
                     <Setter TargetName="Surface" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="Pressed" Property="Visibility" Value="Collapsed" />
                     <Setter TargetName="ColorLine" Property="Visibility" Value="Collapsed" />
                     <Setter TargetName="Label" Property="Visibility" Value="Collapsed" />
                     <Setter TargetName="EditSurface" Property="Visibility" Value="Visible" />
@@ -133,54 +150,56 @@
             위의 ResizeGrip은 더 옅어지면 마우스를 못 받고, 아래의 묻는 창은 안 보이면 안 되므로 밖에 둔다.
         -->
         <Grid x:Name="Fade" Opacity="{Binding Settings.WindowOpacity}">
-            <Border Background="{StaticResource SurfaceBrush}" CornerRadius="{StaticResource WindowRadius}"
-                    Effect="{StaticResource WindowShadow}" />
-            <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource EdgeBrush}"
-                    BorderThickness="{StaticResource EdgeThickness}" CornerRadius="{StaticResource WindowRadius}">
+            <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="{DynamicResource WindowRadius}"
+                    Effect="{DynamicResource WindowShadow}" />
+            <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource EdgeBrush}"
+                    BorderThickness="{DynamicResource EdgeThickness}" CornerRadius="{DynamicResource WindowRadius}">
                 <DockPanel x:Name="Page" RenderOptions.ClearTypeHint="Enabled">
 
                     <!-- Background가 있어야 빈 곳에서도 마우스를 받아 창을 끌 수 있다. -->
-                    <DockPanel x:Name="TitleBar" DockPanel.Dock="Top" Background="Transparent" LastChildFill="True"
-                               MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,13,14,6">
-                            <!-- 눌린 동안 할 일 대신 설정 화면이 보인다. 화면 전환은 아래 TodoPage와 SettingsPage가 이 버튼을 보고 한다. -->
-                            <ToggleButton x:Name="SettingsButton" Style="{StaticResource RoundButton}" ToolTip="설정"
-                                          AutomationProperties.Name="설정" Unchecked="SettingsButton_Unchecked">
-                                <Path Style="{StaticResource IconPath}" StrokeThickness="1.5"
-                                      Data="M5,2.3 L5.2,0.2 L7.8,0.2 L8,2.3 L9.4,3.1 L11.3,2.3 L12.6,4.5 L10.9,5.7 L10.9,7.3 L12.6,8.5 L11.3,10.7 L9.4,9.9 L8,10.7 L7.8,12.8 L5.2,12.8 L5,10.7 L3.6,9.9 L1.7,10.7 L0.4,8.5 L2.1,7.3 L2.1,5.7 L0.4,4.5 L1.7,2.3 L3.6,3.1 Z M8.2,6.5 A1.7,1.7 0 1 1 4.8,6.5 A1.7,1.7 0 1 1 8.2,6.5" />
-                            </ToggleButton>
-                            <ToggleButton x:Name="PinButton" Style="{StaticResource RoundButton}" ToolTip="항상 위"
-                                          AutomationProperties.Name="항상 위" IsChecked="{Binding IsPinned}">
-                                <Path Data="M1.5,0 H6.5 M2.3,0 V4.4 L0,7.4 H8 L5.7,4.4 V0 M4,7.6 V12.4">
-                                    <Path.Style>
-                                        <Style TargetType="Path" BasedOn="{StaticResource IconPath}">
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsPinned}" Value="True">
-                                                    <Setter Property="Fill" Value="{StaticResource AccentBrush}" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Path.Style>
-                                </Path>
-                            </ToggleButton>
-                            <Button Style="{StaticResource RoundButton}" ToolTip="닫기" AutomationProperties.Name="닫기"
-                                    Click="CloseButton_Click">
-                                <Path Style="{StaticResource IconPath}" Data="M0,0 L8,8 M8,0 L0,8" />
-                            </Button>
-                        </StackPanel>
-                        <Grid Margin="20,13,10,6">
-                            <!-- 왼쪽 정렬이라 글자 위만 클릭 대상이고, 오른쪽 빈 곳은 끌기 전용으로 남는다. -->
-                            <TextBlock x:Name="TitleText" Text="{Binding Title}" FontSize="21" Cursor="IBeam"
-                                       MouseLeftButtonDown="TitleText_MouseLeftButtonDown" MouseMove="TitleText_MouseMove"
-                                       MouseLeftButtonUp="TitleText_MouseLeftButtonUp"
-                                       HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                            <!-- 왼쪽 -2는 TextBox가 글자 앞에 두는 여백만큼이다. -->
-                            <TextBox x:Name="TitleBox" Style="{StaticResource TitleBox}" FontSize="21" Margin="-2,0,0,0"
-                                     VerticalAlignment="Center" MaxLength="40" Visibility="Collapsed"
-                                     AutomationProperties.Name="제목" PreviewKeyDown="TitleBox_PreviewKeyDown"
-                                     LostFocus="TitleBox_LostFocus" />
-                        </Grid>
-                    </DockPanel>
+                    <Border DockPanel.Dock="Top" Background="{DynamicResource StripBrush}" CornerRadius="{DynamicResource StripRadius}">
+                        <DockPanel x:Name="TitleBar" Background="Transparent" LastChildFill="True"
+                                   MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,13,14,6">
+                                <!-- 눌린 동안 할 일 대신 설정 화면이 보인다. 화면 전환은 아래 TodoPage와 SettingsPage가 이 버튼을 보고 한다. -->
+                                <ToggleButton x:Name="SettingsButton" Style="{StaticResource RoundButton}" ToolTip="설정"
+                                              AutomationProperties.Name="설정" Unchecked="SettingsButton_Unchecked">
+                                    <Path Style="{StaticResource IconPath}" StrokeThickness="1.5"
+                                          Data="M5,2.3 L5.2,0.2 L7.8,0.2 L8,2.3 L9.4,3.1 L11.3,2.3 L12.6,4.5 L10.9,5.7 L10.9,7.3 L12.6,8.5 L11.3,10.7 L9.4,9.9 L8,10.7 L7.8,12.8 L5.2,12.8 L5,10.7 L3.6,9.9 L1.7,10.7 L0.4,8.5 L2.1,7.3 L2.1,5.7 L0.4,4.5 L1.7,2.3 L3.6,3.1 Z M8.2,6.5 A1.7,1.7 0 1 1 4.8,6.5 A1.7,1.7 0 1 1 8.2,6.5" />
+                                </ToggleButton>
+                                <ToggleButton x:Name="PinButton" Style="{StaticResource RoundButton}" ToolTip="항상 위"
+                                              AutomationProperties.Name="항상 위" IsChecked="{Binding IsPinned}">
+                                    <Path Data="M1.5,0 H6.5 M2.3,0 V4.4 L0,7.4 H8 L5.7,4.4 V0 M4,7.6 V12.4">
+                                        <Path.Style>
+                                            <Style TargetType="Path" BasedOn="{StaticResource IconPath}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                                                        <Setter Property="Fill" Value="{DynamicResource AccentBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Path.Style>
+                                    </Path>
+                                </ToggleButton>
+                                <Button Style="{StaticResource RoundButton}" ToolTip="닫기" AutomationProperties.Name="닫기"
+                                        Click="CloseButton_Click">
+                                    <Path Style="{StaticResource IconPath}" Data="M0,0 L8,8 M8,0 L0,8" />
+                                </Button>
+                            </StackPanel>
+                            <Grid Margin="20,13,10,6">
+                                <!-- 왼쪽 정렬이라 글자 위만 클릭 대상이고, 오른쪽 빈 곳은 끌기 전용으로 남는다. -->
+                                <TextBlock x:Name="TitleText" Text="{Binding Title}" FontSize="21" Cursor="IBeam"
+                                           MouseLeftButtonDown="TitleText_MouseLeftButtonDown" MouseMove="TitleText_MouseMove"
+                                           MouseLeftButtonUp="TitleText_MouseLeftButtonUp"
+                                           HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <!-- 왼쪽 -2는 TextBox가 글자 앞에 두는 여백만큼이다. -->
+                                <TextBox x:Name="TitleBox" Style="{StaticResource TitleBox}" FontSize="21" Margin="-2,0,0,0"
+                                         VerticalAlignment="Center" MaxLength="40" Visibility="Collapsed"
+                                         AutomationProperties.Name="제목" PreviewKeyDown="TitleBox_PreviewKeyDown"
+                                         LostFocus="TitleBox_LostFocus" />
+                            </Grid>
+                        </DockPanel>
+                    </Border>
 
                     <Grid>
                         <DockPanel x:Name="TodoPage">
@@ -211,8 +230,11 @@
                                 <Grid>
                                     <TextBox x:Name="InputBox" Style="{StaticResource InputBox}" AutomationProperties.Name="새 할 일"
                                              PreviewKeyDown="InputBox_PreviewKeyDown" TextChanged="InputBox_TextChanged" />
-                                    <TextBlock x:Name="Placeholder" Text="{Binding Settings.InputHint}" Margin="18,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
-                                               IsHitTestVisible="False" Foreground="{StaticResource PlaceholderBrush}" />
+                                    <Path Style="{StaticResource IconPath}" Stroke="{DynamicResource PlaceholderBrush}" Data="M5.5,0 V11 M0,5.5 H11"
+                                          Margin="10.5,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False"
+                                          Visibility="{DynamicResource PlusVisibility}" />
+                                    <TextBlock x:Name="Placeholder" Text="{Binding Settings.InputHint}" Margin="{DynamicResource PlaceholderMargin}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                               IsHitTestVisible="False" Foreground="{DynamicResource PlaceholderBrush}" />
                                 </Grid>
                             </DockPanel>
 
@@ -270,16 +292,36 @@
                                 </Button>
                             </DockPanel>
 
+                            <!-- 아래에 버튼이 하나라도 있을 때만 목록과 나누는 선을 긋는다. -->
+                            <Border DockPanel.Dock="Bottom" Height="1" Margin="14,0,14,6" Background="{DynamicResource DividerBrush}">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Style.Triggers>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding DoneCount}" Value="0" />
+                                                    <Condition Binding="{Binding UndoOffers}" Value="0" />
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                            </Border>
+
                             <Grid Margin="0,0,0,4">
                                 <ScrollViewer x:Name="ListScroll" Style="{StaticResource ThinScrollViewer}">
-                                    <ItemsControl x:Name="TodoItems" ItemsSource="{Binding VisibleItems}" ItemTemplate="{StaticResource TodoItemTemplate}"
-                                                  Margin="14,7,14,6" Focusable="False"
-                                                  PreviewKeyDown="TodoItems_PreviewKeyDown" ButtonBase.Click="TodoItems_Click"
-                                                  MouseLeftButtonDown="TodoItems_MouseLeftButtonDown"
-                                                  MouseRightButtonUp="TodoItems_MouseRightButtonUp" />
+                                    <DockPanel MinHeight="{Binding ViewportHeight, ElementName=ListScroll}">
+                                        <ItemsControl x:Name="TodoItems" ItemsSource="{Binding VisibleItems}" ItemTemplate="{StaticResource TodoItemTemplate}"
+                                                      DockPanel.Dock="Top" Margin="{DynamicResource ListMargin}" Focusable="False"
+                                                      PreviewKeyDown="TodoItems_PreviewKeyDown" ButtonBase.Click="TodoItems_Click"
+                                                      MouseLeftButtonDown="TodoItems_MouseLeftButtonDown"
+                                                      MouseRightButtonUp="TodoItems_MouseRightButtonUp" />
+                                        <Border Margin="14,0" Background="{DynamicResource RuledBrush}" IsHitTestVisible="False" />
+                                    </DockPanel>
                                 </ScrollViewer>
                                 <TextBlock Text="{Binding Settings.EmptyHint}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="20,0,20,24" TextWrapping="Wrap" TextAlignment="Center"
-                                           IsHitTestVisible="False" Foreground="{StaticResource DoneTextBrush}">
+                                           Padding="8,2" Background="{DynamicResource SurfaceBrush}" IsHitTestVisible="False" Foreground="{DynamicResource DoneTextBrush}">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="Visibility" Value="Collapsed" />
@@ -323,13 +365,13 @@
                                                 </Style.Triggers>
                                             </Style>
                                         </StackPanel.Style>
-                                        <CheckBox Style="{StaticResource SettingCheckBox}" Margin="0,10,0,0" IsChecked="{Binding Settings.RunsAtStartup}">
+                                        <CheckBox Style="{StaticResource SettingCheckBox}" Margin="{DynamicResource RowGap}" IsChecked="{Binding Settings.RunsAtStartup}">
                                             <TextBlock Text="Windows 시작 시 자동 실행" TextWrapping="Wrap" />
                                         </CheckBox>
-                                        <CheckBox Style="{StaticResource SettingCheckBox}" Margin="0,10,0,0" IsChecked="{Binding Settings.ClosesToTray}">
+                                        <CheckBox Style="{StaticResource SettingCheckBox}" Margin="{DynamicResource RowGap}" IsChecked="{Binding Settings.ClosesToTray}">
                                             <TextBlock Text="X를 눌러도 트레이에 남기기" TextWrapping="Wrap" />
                                         </CheckBox>
-                                        <CheckBox Style="{StaticResource SettingCheckBox}" Margin="0,10,0,0" IsChecked="{Binding Settings.ShowsInTaskbar}">
+                                        <CheckBox Style="{StaticResource SettingCheckBox}" Margin="{DynamicResource RowGap}" IsChecked="{Binding Settings.ShowsInTaskbar}">
                                             <TextBlock Text="작업표시줄에 아이콘 보이기" TextWrapping="Wrap" />
                                         </CheckBox>
                                         <StackPanel x:Name="UpdatePanel" DataContext="{Binding Settings.Update}">
@@ -340,13 +382,13 @@
                                                 <DockPanel>
                                                     <TextBlock Text="{Binding ActionText}" />
                                                     <TextBlock Text="{Binding VersionText}" Margin="12,0,0,0" TextAlignment="Right"
-                                                               TextTrimming="CharacterEllipsis" Foreground="{StaticResource DoneTextBrush}" />
+                                                               TextTrimming="CharacterEllipsis" Foreground="{DynamicResource DoneTextBrush}" />
                                                 </DockPanel>
                                             </Button>
                                             <TextBlock Text="{Binding Status}" Margin="6,8,6,0" TextWrapping="Wrap">
                                                 <TextBlock.Style>
                                                     <Style TargetType="TextBlock">
-                                                        <Setter Property="Foreground" Value="{StaticResource DoneTextBrush}" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource DoneTextBrush}" />
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding Status}" Value="">
                                                                 <Setter Property="Visibility" Value="Collapsed" />
@@ -369,7 +411,7 @@
                                             </Button>
                                         </StackPanel>
                                     </StackPanel>
-                                    <ToggleButton x:Name="LookButton" Style="{StaticResource SettingExpander}" Margin="0,10,0,0"
+                                    <ToggleButton x:Name="LookButton" Style="{StaticResource SettingExpander}" Margin="{DynamicResource RowGap}"
                                                   Checked="LookButton_Checked">
                                         <TextBlock Text="모양" />
                                     </ToggleButton>
@@ -384,7 +426,59 @@
                                                 </Style.Triggers>
                                             </Style>
                                         </StackPanel.Style>
-                                        <ToggleButton x:Name="FontButton" Margin="0,10,0,0" AutomationProperties.Name="글꼴"
+                                        <TextBlock Text="테마" Margin="6,7,6,1" Foreground="{DynamicResource DoneTextBrush}" />
+                                        <ListBox x:Name="ThemeList" Style="{StaticResource PlainList}" ItemContainerStyle="{StaticResource ThemeItem}"
+                                                 Margin="-2,0" AutomationProperties.Name="테마"
+                                                 ItemsSource="{Binding Settings.Themes}" SelectedItem="{Binding Settings.Theme}">
+                                            <ListBox.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <UniformGrid Rows="1" />
+                                                </ItemsPanelTemplate>
+                                            </ListBox.ItemsPanel>
+                                        </ListBox>
+                                        <!-- 포스트잇을 골랐을 때만 나온다. -->
+                                        <StackPanel>
+                                            <StackPanel.Style>
+                                                <Style TargetType="StackPanel">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Settings.Theme.HasNoteColors}" Value="False">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </StackPanel.Style>
+                                            <DockPanel Margin="6,7,6,1">
+                                                <TextBlock Text="종이 색" Foreground="{DynamicResource DoneTextBrush}" />
+                                                <TextBlock Text="{Binding Settings.NoteColor.Name}" TextAlignment="Right" Foreground="{DynamicResource DoneTextBrush}" />
+                                            </DockPanel>
+                                            <ListBox x:Name="NoteList" Style="{StaticResource PlainList}" ItemContainerStyle="{StaticResource NoteItem}"
+                                                     Margin="2,0" AutomationProperties.Name="종이 색"
+                                                     ItemsSource="{Binding Settings.NoteColors}" SelectedItem="{Binding Settings.NoteColor}">
+                                                <ListBox.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <StackPanel Orientation="Horizontal" />
+                                                    </ItemsPanelTemplate>
+                                                </ListBox.ItemsPanel>
+                                            </ListBox>
+                                        </StackPanel>
+                                        <CheckBox Style="{StaticResource SettingCheckBox}" Margin="{DynamicResource RowGap}"
+                                                  IsChecked="{Binding Settings.FollowsWindows}">
+                                            <TextBlock Text="Windows 설정 따르기" TextWrapping="Wrap" />
+                                        </CheckBox>
+                                        <!-- 고른 테마와 보이는 테마가 다를 때 이유를 알려 준다. -->
+                                        <TextBlock Text="{Binding Settings.FollowNote}" Margin="6,8,6,0" TextWrapping="Wrap">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{DynamicResource DoneTextBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Settings.FollowNote}" Value="">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <ToggleButton x:Name="FontButton" Margin="{DynamicResource RowGap}" AutomationProperties.Name="글꼴"
                                                       IsChecked="{Binding IsOpen, ElementName=FontPopup}">
                                             <ToggleButton.Style>
                                                 <Style TargetType="ToggleButton" BasedOn="{StaticResource SettingExpander}">
@@ -399,10 +493,10 @@
                                             <DockPanel>
                                                 <TextBlock Text="글꼴" />
                                                 <TextBlock Text="{Binding SelectedFont.Name}" Margin="12,0,0,0" TextAlignment="Right"
-                                                           TextTrimming="CharacterEllipsis" Foreground="{StaticResource DoneTextBrush}" />
+                                                           TextTrimming="CharacterEllipsis" Foreground="{DynamicResource DoneTextBrush}" />
                                             </DockPanel>
                                         </ToggleButton>
-                                        <TextBlock Text="선 굵기" Margin="6,7,6,3" Foreground="{StaticResource DoneTextBrush}" />
+                                        <TextBlock Text="선 굵기" Margin="6,7,6,3" Foreground="{DynamicResource DoneTextBrush}" />
                                         <ListBox x:Name="LineWidthList" Style="{StaticResource PlainList}" ItemContainerStyle="{StaticResource LineWidthItem}"
                                                  Margin="-4,0,-4,4" AutomationProperties.Name="선 굵기"
                                                  ItemsSource="{Binding Settings.LineWidths}" SelectedItem="{Binding Settings.LineWidth}">
@@ -427,14 +521,14 @@
                                             <TextBlock Text="기본 색 되돌리기" TextTrimming="CharacterEllipsis" />
                                         </Button>
                                         <DockPanel Margin="6,7,6,3">
-                                            <TextBlock Text="투명도" Foreground="{StaticResource DoneTextBrush}" />
+                                            <TextBlock Text="투명도" Foreground="{DynamicResource DoneTextBrush}" />
                                             <TextBlock Text="{Binding Settings.Transparency, StringFormat={}{0:0}%}" TextAlignment="Right"
-                                                       Foreground="{StaticResource DoneTextBrush}" />
+                                                       Foreground="{DynamicResource DoneTextBrush}" />
                                         </DockPanel>
                                         <Slider x:Name="TransparencySlider" Style="{StaticResource SettingSlider}" AutomationProperties.Name="투명도"
                                                 Maximum="{Binding Settings.MaxTransparency, Mode=OneTime}" Value="{Binding Settings.Transparency}"
                                                 SmallChange="1" LargeChange="10" ValueChanged="TransparencySlider_ValueChanged" />
-                                        <ToggleButton x:Name="HintsButton" Style="{StaticResource SettingExpander}" Margin="0,10,0,0"
+                                        <ToggleButton x:Name="HintsButton" Style="{StaticResource SettingExpander}" Margin="{DynamicResource RowGap}"
                                                       Checked="HintsButton_Checked">
                                             <TextBlock Text="문구 설정" />
                                         </ToggleButton>
@@ -449,12 +543,12 @@
                                                     </Style.Triggers>
                                                 </Style>
                                             </StackPanel.Style>
-                                            <TextBlock Text="입력칸 문구" Margin="6,7,6,3" Foreground="{StaticResource DoneTextBrush}" />
+                                            <TextBlock Text="입력칸 문구" Margin="6,7,6,3" Foreground="{DynamicResource DoneTextBrush}" />
                                             <!-- 글자마다 저장하지 않고, Enter를 누르거나 칸을 벗어날 때 저장한다(TextBox.Text의 기본 동작이 LostFocus). -->
-                                            <TextBox x:Name="InputHintBox" Style="{StaticResource InputBox}" MaxLength="40"
+                                            <TextBox x:Name="InputHintBox" Style="{StaticResource FieldBox}" MaxLength="40"
                                                      AutomationProperties.Name="입력칸 문구" Text="{Binding Settings.InputHint}" />
-                                            <TextBlock Text="할 일이 없을 때 문구" Margin="6,7,6,3" Foreground="{StaticResource DoneTextBrush}" />
-                                            <TextBox x:Name="EmptyHintBox" Style="{StaticResource InputBox}" MaxLength="40"
+                                            <TextBlock Text="할 일이 없을 때 문구" Margin="6,7,6,3" Foreground="{DynamicResource DoneTextBrush}" />
+                                            <TextBox x:Name="EmptyHintBox" Style="{StaticResource FieldBox}" MaxLength="40"
                                                      AutomationProperties.Name="할 일이 없을 때 문구" Text="{Binding Settings.EmptyHint}" />
                                         </StackPanel>
                                     </StackPanel>
@@ -468,12 +562,12 @@
 
         <!-- X를 처음 눌렀을 때 한 번만 묻는다. 떠 있는 동안 뒤의 Page는 꺼 두어 Tab이 이 안에서만 돈다. -->
         <Grid x:Name="ClosePrompt" Visibility="Collapsed" RenderOptions.ClearTypeHint="Enabled">
-            <Border Background="{StaticResource ScrimBrush}" CornerRadius="{StaticResource WindowRadius}" />
+            <Border Background="{DynamicResource ScrimBrush}" CornerRadius="{DynamicResource WindowRadius}" />
             <Grid Margin="22,0" VerticalAlignment="Center">
-                <Border Background="{StaticResource SurfaceBrush}" CornerRadius="{StaticResource WindowRadius}"
-                        Effect="{StaticResource MenuShadow}" />
-                <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource EdgeBrush}"
-                        BorderThickness="{StaticResource EdgeThickness}" CornerRadius="{StaticResource WindowRadius}">
+                <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="{DynamicResource WindowRadius}"
+                        Effect="{DynamicResource MenuShadow}" />
+                <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource EdgeBrush}"
+                        BorderThickness="{DynamicResource EdgeThickness}" CornerRadius="{DynamicResource WindowRadius}">
                     <StackPanel Margin="18,18,18,16">
                         <TextBlock Text="X를 누르면 어떻게 할까요?" TextAlignment="Center" TextWrapping="Wrap" />
                         <Button x:Name="TrayChoice" Style="{StaticResource ChoiceButton}" Margin="0,14,0,0"
@@ -481,7 +575,7 @@
                         <Button x:Name="ExitChoice" Style="{StaticResource ChoiceButton}" Margin="0,10,0,0"
                                 Content="종료" Click="ExitChoice_Click" />
                         <TextBlock Text="설정에서 바꿀 수 있어요." Margin="0,13,0,0" TextAlignment="Center" TextWrapping="Wrap"
-                                   Foreground="{StaticResource DoneTextBrush}" />
+                                   Foreground="{DynamicResource DoneTextBrush}" />
                     </StackPanel>
                 </Border>
             </Grid>
@@ -492,9 +586,8 @@
             <Grid x:Name="ColorPanel" Margin="14" Width="266" PreviewKeyDown="ColorPanel_PreviewKeyDown"
                   ButtonBase.Click="ColorPanel_Click" GotKeyboardFocus="ColorPanel_GotKeyboardFocus"
                   MouseMove="ColorPanel_MouseMove" MouseRightButtonUp="ColorPanel_MouseRightButtonUp">
-                <Border Background="{StaticResource SurfaceBrush}" CornerRadius="{StaticResource ItemRadius}"
-                        Effect="{StaticResource MenuShadow}" />
-                <Border Style="{StaticResource RaisedSurface}" />
+                <Border Style="{StaticResource PanelShadowLayer}" />
+                <Border Style="{StaticResource PanelSurface}" />
                 <StackPanel x:Name="ChoicesPanel" Margin="12,6,12,8" RenderOptions.ClearTypeHint="Enabled">
                     <ItemsControl x:Name="ColorChoices" Focusable="False"
                                   KeyboardNavigation.DirectionalNavigation="Cycle" KeyboardNavigation.TabNavigation="Cycle">
@@ -523,7 +616,7 @@
                                 AutomationProperties.Name="색상" AutomationProperties.HelpText="{Binding Color.Key}" />
                     <Grid Height="42" Margin="0,12,0,0" IsHitTestVisible="False">
                         <Border Style="{StaticResource RaisedShadowLayer}" />
-                        <Border Background="{StaticResource SurfaceBrush}" CornerRadius="{StaticResource ItemRadius}" BorderBrush="{Binding Color.Line}"
+                        <Border Background="{DynamicResource ItemBrush}" CornerRadius="{DynamicResource ItemRadius}" BorderBrush="{Binding Color.Line}"
                                 BorderThickness="{Binding DataContext.Settings.LineThickness, ElementName=ColorPopup}" />
                         <DockPanel Margin="11,6,14,6">
                             <CheckBox Style="{StaticResource TodoCheckBox}" Focusable="False" IsChecked="True" Foreground="{Binding Color.Text}" />
@@ -535,7 +628,7 @@
                         <Button x:Name="MakeButton" DockPanel.Dock="Right" Style="{StaticResource ChoiceButton}" MinHeight="34"
                                 Content="추가" Click="MakeButton_Click" />
                         <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Margin="0,0,6,0" Content="취소" Click="CancelMakeButton_Click" />
-                        <TextBox x:Name="HexBox" Style="{StaticResource InputBox}" Height="34" MinWidth="0" Margin="0,0,6,0" MaxLength="7"
+                        <TextBox x:Name="HexBox" Style="{StaticResource FieldBox}" Height="34" MinWidth="0" Margin="0,0,6,0" MaxLength="7"
                                  InputMethod.IsInputMethodEnabled="False" AutomationProperties.Name="색 값"
                                  Text="{Binding Hex, UpdateSourceTrigger=PropertyChanged}" />
                     </DockPanel>
@@ -550,9 +643,8 @@
                VerticalOffset="6" StaysOpen="False" AllowsTransparency="True"
                Opened="FontPopup_Opened">
             <Grid Margin="14" Width="{Binding ActualWidth, ElementName=FontButton}" MaxHeight="246" PreviewKeyDown="FontPopup_PreviewKeyDown">
-                <Border Background="{StaticResource SurfaceBrush}" CornerRadius="{StaticResource ItemRadius}"
-                        Effect="{StaticResource MenuShadow}" />
-                <Border Style="{StaticResource RaisedSurface}">
+                <Border Style="{StaticResource PanelShadowLayer}" />
+                <Border Style="{StaticResource PanelSurface}">
                     <ListBox x:Name="FontListBox" Style="{StaticResource FontList}" RenderOptions.ClearTypeHint="Enabled"
                              AutomationProperties.Name="글꼴"
                              ItemsSource="{Binding Fonts}" SelectedItem="{Binding SelectedFont}" />

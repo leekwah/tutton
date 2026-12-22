@@ -1,0 +1,75 @@
+<!-- 미니멀. 칸과 그림자가 없다. 고른 색은 글자와 체크의 고리에만 남는다. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <Color x:Key="SurfaceColor">#FFFFFF</Color>
+    <Color x:Key="EdgeColor">#E4E4E7</Color>
+    <Color x:Key="ItemColor">#00FFFFFF</Color>
+    <Color x:Key="ItemBackColor">#F4F4F6</Color>
+    <Color x:Key="ButtonColor">#00FFFFFF</Color>
+    <Color x:Key="ButtonHoverColor">#F1F1F3</Color>
+    <Color x:Key="ChoiceColor">#F1F1F3</Color>
+    <Color x:Key="InsetColor">#F1F1F3</Color>
+    <Color x:Key="InputColor">#00FFFFFF</Color>
+    <Color x:Key="FieldColor">#F1F1F3</Color>
+    <Color x:Key="CheckBoxColor">#00FFFFFF</Color>
+    <Color x:Key="CheckEdgeColor">#8E8E93</Color>
+    <Color x:Key="HoverColor">#EAEAED</Color>
+    <Color x:Key="TextColor">#2E2E30</Color>
+    <Color x:Key="DoneTextColor">#6C6C70</Color>
+    <Color x:Key="PlaceholderColor">#6C6C70</Color>
+    <Color x:Key="AccentColor">#2E2E30</Color>
+    <Color x:Key="DoneItemColor">#F4F4F6</Color>
+    <Color x:Key="DividerColor">#E4E4E7</Color>
+    <Color x:Key="ScrollThumbColor">#D2D2D7</Color>
+    <Color x:Key="ScrollThumbHoverColor">#A0A0A6</Color>
+    <Color x:Key="ScrimColor">#C8FFFFFF</Color>
+    <Color x:Key="InsetShadowColor">#00FFFFFF</Color>
+    <Color x:Key="InsetHighlightColor">#00FFFFFF</Color>
+    <Color x:Key="PanelEdgeColor">#DCDCE0</Color>
+    <Color x:Key="PressedEdgeColor">#00FFFFFF</Color>
+    <Color x:Key="GrooveColor">#DCDCE0</Color>
+    <Color x:Key="SliderFillColor">#2E2E30</Color>
+    <Color x:Key="KnobColor">#2E2E30</Color>
+    <Color x:Key="KnobHoverColor">#4A4A4D</Color>
+
+    <CornerRadius x:Key="WindowRadius">14</CornerRadius>
+    <CornerRadius x:Key="StripRadius">13,13,0,0</CornerRadius>
+    <CornerRadius x:Key="ItemRadius">10</CornerRadius>
+    <CornerRadius x:Key="ItemFocusRadius">13</CornerRadius>
+    <CornerRadius x:Key="EditRadius">10</CornerRadius>
+    <CornerRadius x:Key="PanelRadius">12</CornerRadius>
+    <CornerRadius x:Key="TileRadius">10</CornerRadius>
+    <CornerRadius x:Key="MenuItemRadius">8</CornerRadius>
+    <Thickness x:Key="EdgeThickness">1</Thickness>
+    <Thickness x:Key="ItemEdgeThickness">0</Thickness>
+    <Thickness x:Key="PanelEdgeThickness">1</Thickness>
+    <Thickness x:Key="TileEdgeThickness">0</Thickness>
+    <sys:Double x:Key="InputEdgeThickness">0</sys:Double>
+    <sys:Double x:Key="InputFocusThickness">0</sys:Double>
+    <sys:Double x:Key="PressedEdgeThickness">0</sys:Double>
+    <sys:Double x:Key="CheckEdgeThickness">2</sys:Double>
+    <sys:Double x:Key="DoneEdgeThickness">0</sys:Double>
+
+    <sys:Double x:Key="ItemMinHeight">38</sys:Double>
+    <sys:Double x:Key="CheckSize">20</sys:Double>
+    <sys:Double x:Key="GrooveHeight">2</sys:Double>
+    <Thickness x:Key="KnobInset">3</Thickness>
+    <Thickness x:Key="ItemGap">0</Thickness>
+    <Thickness x:Key="DoneMargin">0,1</Thickness>
+    <Thickness x:Key="RowGap">0</Thickness>
+    <Thickness x:Key="ButtonGap">4,0,0,0</Thickness>
+    <Thickness x:Key="ListMargin">14,0,14,6</Thickness>
+    <Thickness x:Key="ItemPadding">6,4,4,4</Thickness>
+    <Thickness x:Key="RowPadding">6,4,8,4</Thickness>
+    <Thickness x:Key="CheckRowPadding">6,4,6,4</Thickness>
+    <Thickness x:Key="InputPadding">34,0,4,0</Thickness>
+    <Thickness x:Key="FieldPadding">10,0</Thickness>
+    <Thickness x:Key="PlaceholderMargin">36,0,4,0</Thickness>
+    <Visibility x:Key="PlusVisibility">Visible</Visibility>
+
+    <!-- 그림자 없음 -->
+    <DropShadowEffect x:Key="RaisedShadow" Direction="270" ShadowDepth="0" BlurRadius="0" Opacity="0" Color="Black" />
+    <DropShadowEffect x:Key="WindowShadow" Direction="270" ShadowDepth="1" BlurRadius="6" Opacity="0.12" Color="#1E1E23" />
+    <DropShadowEffect x:Key="MenuShadow" Direction="290" ShadowDepth="3" BlurRadius="10" Opacity="0.2" Color="#1E1E23" />
+</ResourceDictionary>

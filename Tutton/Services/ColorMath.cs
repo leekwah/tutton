@@ -50,22 +50,27 @@ public static class ColorMath
     // ───────── 읽히는 글자색 ─────────
 
     /// <summary>
-    /// 바탕에서 이미 잘 읽히면 그대로, 흐리면 같은 계열로 읽힐 만큼만 진하게 한 색.
-    /// 사람이 느끼는 밝기에 맞춘 OKLab에서 밝기(L)만 낮추기 때문에 색의 느낌이 덜 변한다. 바탕은 밝은 색이어야 한다.
+    /// 바탕에서 이미 잘 읽히면 그대로, 아니면 같은 계열로 읽힐 만큼만 밝기를 바꾼 색. 밝은 바탕에서는 진하게, 어두운 바탕에서는 밝게 한다.
+    /// 사람이 느끼는 밝기에 맞춘 OKLab에서 밝기(L)만 바꾸기 때문에 색의 느낌이 덜 변한다.
     /// </summary>
     public static Color Readable(Color color, Color background)
     {
-        if (Contrast(color, background) >= ReadableContrast)
+        if (IsReadable(color, background))
             return color;
+        // 흰색과 검은색 중 바탕과 더 멀리 떨어진 쪽으로 간다.
+        var end = Contrast(Colors.White, background) > Contrast(Colors.Black, background) ? Colors.White : Colors.Black;
+        var step = end == Colors.White ? 0.005 : -0.005;
         var (lightness, a, b) = ToOklab(color);
-        for (; lightness > 0; lightness -= 0.005)
+        for (; lightness is > 0 and < 1; lightness += step)
         {
-            var darker = FromOklab(lightness, a, b);
-            if (Contrast(darker, background) >= ReadableContrast)
-                return darker;
+            var candidate = FromOklab(lightness, a, b);
+            if (IsReadable(candidate, background))
+                return candidate;
         }
-        return Colors.Black;
+        return end;
     }
+
+    public static bool IsReadable(Color color, Color background) => Contrast(color, background) >= ReadableContrast;
 
     public static double Contrast(Color one, Color other)
     {

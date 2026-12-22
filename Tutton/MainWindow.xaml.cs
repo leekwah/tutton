@@ -183,7 +183,7 @@ public partial class MainWindow : Window
     /// </summary>
     private IntPtr WndProc(IntPtr window, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        const int setCursor = 0x0020, hitTest = 0x0084, borderPressed = 0x00A1, sysCommand = 0x0112, sizeCommand = 0xF000, exitSizeMove = 0x0232;
+        const int setCursor = 0x0020, hitTest = 0x0084, borderPressed = 0x00A1, settingChange = 0x001A, sysCommand = 0x0112, sizeCommand = 0xF000, exitSizeMove = 0x0232;
         switch (message)
         {
             case hitTest:
@@ -203,6 +203,9 @@ public partial class MainWindow : Window
                 // 명령에 더하는 방향 번호는 왼쪽이 1이고 순서가 ResizeEdge와 같다.
                 handled = true;
                 SendMessage(window, sysCommand, sizeCommand + wParam - (int)ResizeEdge.Left + 1, lParam);
+                break;
+            case settingChange when Marshal.PtrToStringUni(lParam) == WindowsMode.ChangeName: // 숨어 있는 창에도 온다.
+                _viewModel.Settings.WindowsIsDark = WindowsMode.IsDark();
                 break;
             case exitSizeMove: // 끄는 동안 계속 저장하지 않고 마우스를 놓았을 때 한 번만 저장한다.
                 SavePlacement();
@@ -490,9 +493,12 @@ public partial class MainWindow : Window
     /// <summary>다른 색을 고르면 목록의 맨 위부터 보여 준다. 색 목록만 새로 만들어졌을 때는 같은 색이 다시 선택되므로 그대로 둔다.</summary>
     private void FilterList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (FilterList.SelectedItem is not ColorFilter filter || filter == _shownFilter)
+        if (FilterList.SelectedItem is not ColorFilter filter)
             return;
+        var isSame = filter.Color?.Key == _shownFilter.Color?.Key;
         _shownFilter = filter;
+        if (isSame)
+            return;
         ListScroll.ScrollToTop();
     }
 
@@ -965,7 +971,7 @@ public partial class MainWindow : Window
 
     private void DeleteColor(TodoColor color)
     {
-        var index = 1 + _viewModel.Palette.Colors.ToList().IndexOf(color); // 맨 앞은 "색 없음"이다.
+        var index = 1 + _viewModel.Palette.IndexOf(color); // 맨 앞은 "색 없음"이다.
         _viewModel.DeleteColor(color);
         ReturnToChoices(index); // 뒤에 있던 색이나 "+"가 그 자리로 온다.
         ColorName.Text = "지웠어요 · Ctrl+Z로 되돌리기";
@@ -1036,7 +1042,7 @@ public partial class MainWindow : Window
     private void CloseMaker()
     {
         ShowMaker(false);
-        FocusChoice(_editingColor is null ? ColorChoices.Items.Count - 1 : 1 + _viewModel.Palette.Colors.ToList().IndexOf(_editingColor));
+        FocusChoice(_editingColor is null ? ColorChoices.Items.Count - 1 : 1 + _viewModel.Palette.IndexOf(_editingColor));
     }
 
     /// <summary>새 색은 이 할 일에 바로 칠하고 닫는다. 고친 색은 그 색을 쓰는 할 일이 모두 따라 바뀐다.</summary>
@@ -1049,7 +1055,7 @@ public partial class MainWindow : Window
             PaintAndClose(_viewModel.Palette.Add(made.Value));
             return;
         }
-        var index = 1 + _viewModel.Palette.Colors.ToList().IndexOf(editing);
+        var index = 1 + _viewModel.Palette.IndexOf(editing);
         _viewModel.Palette.Change(editing, made.Value);
         ReturnToChoices(index);
     }

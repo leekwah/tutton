@@ -1,0 +1,33 @@
+<!-- 포스트잇의 연하늘 종이 -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Color x:Key="SurfaceColor">#D2E9F7</Color>
+    <Color x:Key="StripColor">#BFDFF2</Color>
+    <Color x:Key="ItemColor">#EEF7FD</Color>
+    <Color x:Key="ItemBackColor">#D9ECF8</Color>
+    <Color x:Key="ButtonColor">#EEF7FD</Color>
+    <Color x:Key="ButtonHoverColor">#FAFDFF</Color>
+    <Color x:Key="ChoiceColor">#EEF7FD</Color>
+    <Color x:Key="InsetColor">#BEDDF0</Color>
+    <Color x:Key="InputColor">#BEDDF0</Color>
+    <Color x:Key="FieldColor">#BEDDF0</Color>
+    <Color x:Key="CheckBoxColor">#BEDDF0</Color>
+    <Color x:Key="HoverColor">#B3D6EC</Color>
+    <Color x:Key="TextColor">#2F4250</Color>
+    <Color x:Key="DoneTextColor">#4A6272</Color>
+    <Color x:Key="PlaceholderColor">#415866</Color>
+    <Color x:Key="AccentColor">#2F4250</Color>
+    <Color x:Key="DoneItemColor">#D9ECF8</Color>
+    <Color x:Key="DividerColor">#A2CAE2</Color>
+    <Color x:Key="ScrollThumbColor">#98C1DA</Color>
+    <Color x:Key="ScrollThumbHoverColor">#73A0BC</Color>
+    <Color x:Key="ScrimColor">#B8D2E9F7</Color>
+    <Color x:Key="InsetShadowColor">#422F4250</Color>
+    <Color x:Key="PanelEdgeColor">#A9CFE6</Color>
+    <Color x:Key="GrooveColor">#BEDDF0</Color>
+    <Color x:Key="SliderFillColor">#6B95AF</Color>
+    <Color x:Key="KnobColor">#4A6272</Color>
+    <Color x:Key="KnobHoverColor">#3A4F5D</Color>
+
+    <DropShadowEffect x:Key="RaisedShadow" Direction="270" ShadowDepth="1" BlurRadius="2" Opacity="0.18" Color="#2F4250" />
+</ResourceDictionary>

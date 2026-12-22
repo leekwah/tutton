@@ -48,6 +48,8 @@ Tutton/
 │  ├─ StateStore.cs       읽기, 안전한 저장, 손상 백업
 │  ├─ WindowPlacement.cs  화면 밖 판단, 키보드로 크기 바꾸기(순수 계산)
 │  ├─ ResizeBorder.cs     마우스가 창의 어느 가장자리에 있는지(순수 계산)
+│  ├─ ThemeResources.cs   테마 파일을 앱의 리소스에 덧입히기
+│  ├─ WindowsMode.cs      Windows가 다크 모드인지(레지스트리 읽기)
 │  ├─ ColorMath.cs        색 값 읽기, 읽히는 글자색 찾기(순수 계산)
 │  ├─ SingleInstance.cs   중복 실행 막기
 │  ├─ TrayIcon.cs         NotifyIcon
@@ -56,10 +58,12 @@ Tutton/
 │  └─ StartupRegistration.cs  Windows 시작 시 자동 실행(레지스트리)
 ├─ Controls/
 │  ├─ InsetSurface.cs     안으로 들어간 면을 그리는 요소
+│  ├─ SmoothText.cs       글자색을 부드럽게 바꾸기
 │  ├─ ColorPad.cs         색을 만드는 네모판과 색상 막대
 │  └─ EnterInput.cs       한글 조합이 끝난 뒤 Enter 처리
 ├─ Themes/
-│  ├─ Theme.xaml          색, 모서리, 그림자 값은 모두 여기
+│  ├─ Theme.xaml          기본 테마. 색, 모서리, 그림자, 간격 값은 모두 여기
+│  ├─ Dark.xaml 등        다른 테마. 기본과 다른 값만 적는다
 │  └─ Styles.xaml         컨트롤 템플릿
 ├─ Properties/PublishProfiles/  배포용 exe 설정
 └─ Assets/                아이콘
@@ -71,6 +75,23 @@ licenses/                 exe에 들어가는 .NET의 고지. 배포할 때 exe�
 
 **그림자와 글자를 형제로 나눴다** (`Themes/Styles.xaml`)
 Effect를 건 요소는 자식까지 비트맵으로 그려집니다. 글자의 부모에 그림자를 걸면 글자도 흐려지므로, 그림자용 Border를 글자 뒤에 따로 둡니다. 안쪽 그림자는 WPF에 없어서 `InsetSurface.OnRender`에서 벡터로 직접 그립니다.
+
+**테마는 값만 덧입힌다** (`Services/ThemeResources.cs`, `Themes/`)
+`Theme.xaml`에 모든 값이 있고, `Dark.xaml` 같은 파일에는 그와 다른 값만 같은 이름으로 적습니다. WPF는 리소스를 나중에 넣은 사전부터 찾기 때문에, 테마를 고르면 그 파일을 맨 뒤에 넣는 것만으로 값이 바뀝니다. 컨트롤의 구조는 `Styles.xaml` 하나를 모든 테마가 함께 씁니다.
+
+- `StaticResource`는 처음 한 번만 값을 가져오고 `DynamicResource`는 바뀔 때마다 다시 가져옵니다. 그래서 테마의 값은 모두 `DynamicResource`로 씁니다.
+- 테마 파일에는 `TextColor`처럼 색만 적습니다. 화면에 쓰는 `TextBrush`는 `ThemeResources`가 만듭니다.
+- 새 테마를 만들려면 파일을 하나 더하고 `Theme.xaml`의 `Themes`에 한 줄을 더합니다.
+- `App.xaml`에서 바깥 사전에 `Source`를 바로 적으면, 안에 덧입힌 것을 WPF가 앱에 알리지 않아 화면이 바뀌지 않습니다. 그래서 `MergedDictionaries` 안에 한 겹 넣었습니다.
+
+**완료한 할 일은 눌린 면을 겹쳐 보여 준다** (`MainWindow.xaml`의 `Pressed`)
+튀어나온 면 위에 안으로 들어간 면(`InsetSurface`)을 투명하게 겹쳐 두고, 완료하면 그 면을 서서히 나타내면서 그림자를 없앱니다. 면의 색은 테마의 `DoneItemColor`입니다. 글자는 두 바탕 모두에서 읽혀야 하므로 `ItemBackColor`에는 둘 중 읽기 어려운 쪽의 색을 적습니다.
+
+**글자색은 Storyboard 대신 `SmoothText`로 바꾼다** (`Controls/SmoothText.cs`)
+템플릿 안의 Storyboard는 미리 굳혀 두기 때문에 `DynamicResource`를 넣으면 오류가 납니다. 완료할 때 글자가 부드럽게 옅어지는 효과를 테마마다 다른 색으로 하려고, 색이 바뀌는 순간 코드에서 애니메이션을 만듭니다.
+
+**Windows 설정은 바뀔 때 알림을 받는다** (`MainWindow.WndProc`, `Services/WindowsMode.cs`)
+다크 모드를 바꾸면 Windows가 모든 창에 `WM_SETTINGCHANGE`를 보냅니다. 트레이로 숨긴 창도 받으므로 주기적으로 확인할 필요가 없습니다.
 
 **한글 Enter는 조합이 끝난 뒤 추가한다** (`Controls/EnterInput.cs`)
 조합 중의 Enter는 `Key.ImeProcessed`로 옵니다. 그때 바로 추가하면 마지막 글자가 빠질 수 있어서 표시만 해 두고 `TextInput` 이벤트 뒤에 추가합니다. 추가할 때 입력칸을 비우므로 Enter가 한 번 더 와도 빈 입력이 되어 무시됩니다. 같은 이유로 바인딩 대신 `InputBox.Text`를 직접 읽어 명령의 매개변수로 넘깁니다.
@@ -105,8 +126,8 @@ X 버튼과 Alt+F4가 모두 `OnClosing`을 지나므로 여기서만 묻기, �
 **할 일에는 색 값이 아니라 색의 이름을 저장한다** (`ViewModels/ColorPalette.cs`)
 `data.json`의 할 일에는 `red`처럼 이름을 적고, 실제 값은 `colors` 목록에 한 번만 적습니다. 그래서 색을 고치면 할 일을 하나씩 바꾸지 않아도 모두 따라 바뀝니다. 추가한 색의 이름은 처음 만들 때의 값(`#5DAFA0`)이고, 나중에 색을 고쳐도 이름은 그대로입니다. 색을 건드린 적이 없으면 `colors`는 `null`이고 `Theme.xaml`의 `DefaultColors`를 씁니다.
 
-**색의 글자는 읽힐 만큼만 진하게 한다** (`Services/ColorMath.cs`)
-띠는 고른 색 그대로 쓰고, 글자는 바탕과의 명도 대비가 4.5:1이 될 때까지 밝기만 낮춥니다. RGB 숫자를 그냥 줄이는 대신 사람이 느끼는 밝기에 맞춘 OKLab에서 낮춰 색의 느낌이 덜 변합니다.
+**색의 글자는 읽힐 만큼만 밝기를 바꾼다** (`Services/ColorMath.cs`)
+띠는 고른 색 그대로 쓰고, 글자는 바탕과의 명도 대비가 4.5:1이 될 때까지 밝기만 바꿉니다. 밝은 테마에서는 낮추고 다크에서는 높입니다. 테마를 바꾸면 `ColorPalette.UseSurface`가 새 바탕에 맞춰 다시 계산합니다. RGB 숫자를 그냥 바꾸는 대신 사람이 느끼는 밝기에 맞춘 OKLab에서 바꿔 색의 느낌이 덜 변합니다.
 
 **창을 비치게 할 때는 화면 전체를 한 번에 비치게 한다** (`MainWindow.xaml`의 `Fade`)
 `Opacity`를 부모 하나에 걸면 WPF가 안의 것을 모두 그린 다음 한 장의 그림처럼 비치게 합니다. 배경, 할 일, 글자에 하나씩 걸면 겹친 곳만 덜 비쳐 얼룩져 보입니다. `Opacity`는 자식에게 곱해지기만 하므로 안의 일부만 다시 또렷하게 할 수는 없습니다. 그래서 항상 보여야 하는 "X를 누르면 어떻게 할까요?"와, 옅어지면 마우스를 못 받는 크기 조절용 테두리는 `Fade` 밖에 두었습니다. 슬라이더를 끄는 동안에는 값이 쉴 새 없이 바뀌므로, 창은 바로 바꾸고 파일에는 멈춘 뒤 0.4초가 지나면 한 번만 씁니다.
@@ -144,6 +165,8 @@ GitHub는 올라온 파일마다 SHA-256 값을 알려 줍니다. 한 바이트�
 - [ ] 할 일을 우클릭하면 그 아래에 색 창이 뜨고, 바깥을 누르면 닫힌다
 - [ ] 색을 만들거나 고칠 때 네모판과 색상 막대를 마우스로 끌면 색이 따라 바뀐다
 - [ ] 설정의 투명도를 끌면 창이 끊김 없이 따라 비치고, 90%에서도 가장자리를 끌어 크기를 바꿀 수 있다
+- [ ] 테마를 바꾸면 바로 바뀌고 다시 실행해도 유지된다
+- [ ] "Windows 설정 따르기"를 켠 채 Windows의 다크 모드를 바꾸면 앱도 따라 바뀐다
 - [ ] 핀을 켜면 다른 창 위에 남고, 끄면 가려진다
 - [ ] 설정에서 켜지 않으면 창이 떠 있어도 작업표시줄에는 나오지 않고, "트레이로 숨기기"를 고르면 X와 Alt+F4로 숨긴 뒤 트레이 아이콘으로 다시 열린다
 - [ ] 숨긴 상태에서 앱을 다시 실행하면 기존 창이 맨 앞으로 나온다

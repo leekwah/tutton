@@ -17,9 +17,20 @@ public sealed class SettingsViewModel : ObservableObject
     private string _inputHint;
     private string _emptyHint;
     private LineWidthOption _lineWidth;
+    private ThemeOption _theme;
+    private NoteColor _noteColor;
+    private bool _windowsIsDark;
 
-    public SettingsViewModel(StateStore store, StartupRegistration startup, UpdateViewModel update)
+    /// <param name="themes">고를 수 있는 테마. 값은 Themes/Theme.xaml에 있고 첫 번째가 기본이다.</param>
+    /// <param name="noteColors">포스트잇의 종이 색. 첫 번째가 기본이다.</param>
+    public SettingsViewModel(StateStore store, StartupRegistration startup, UpdateViewModel update,
+        IReadOnlyList<ThemeOption> themes, IReadOnlyList<NoteColor> noteColors, bool windowsIsDark)
     {
+        Themes = themes;
+        NoteColors = noteColors;
+        _windowsIsDark = windowsIsDark;
+        _theme = themes.FirstOrDefault(t => t.Key == store.State.Theme) ?? themes[0];
+        _noteColor = noteColors.FirstOrDefault(c => c.Key == store.State.NoteColor) ?? noteColors[0];
         Update = update;
         _store = store;
         _startup = startup;
@@ -106,6 +117,89 @@ public sealed class SettingsViewModel : ObservableObject
         }
     }
 
+    // ───────── 테마 ─────────
+
+    public IReadOnlyList<ThemeOption> Themes { get; }
+    public IReadOnlyList<NoteColor> NoteColors { get; }
+
+    /// <summary>보이는 테마가 바뀌었을 때. App이 새 테마의 파일을 덧입힌다.</summary>
+    public event Action? LookChanged;
+
+    /// <summary>고른 테마. Windows 설정을 따르는 중이면 보이는 테마(<see cref="ShownTheme"/>)와 다를 수 있다.</summary>
+    public ThemeOption Theme
+    {
+        get => _theme;
+        set
+        {
+            if (value is null || !Set(ref _theme, value))
+                return;
+            _store.Update(s => s.Theme = SavedKey(value.Key));
+            OnLookChanged();
+        }
+    }
+
+    public NoteColor NoteColor
+    {
+        get => _noteColor;
+        set
+        {
+            if (value is null || !Set(ref _noteColor, value))
+                return;
+            _store.Update(s => s.NoteColor = SavedKey(value.Key));
+            OnLookChanged();
+        }
+    }
+
+    /// <summary>Windows가 다크 모드면 다크로, 밝은 모드면 고른 테마로 보일지.</summary>
+    public bool FollowsWindows
+    {
+        get => _store.State.FollowWindows;
+        set
+        {
+            if (value == _store.State.FollowWindows)
+                return;
+            _store.Update(s => s.FollowWindows = value);
+            OnPropertyChanged();
+            OnLookChanged();
+        }
+    }
+
+    /// <summary>Windows 설정이 바뀌면 MainWindow가 알려 준다.</summary>
+    public bool WindowsIsDark
+    {
+        set
+        {
+            if (Set(ref _windowsIsDark, value) && FollowsWindows)
+                OnLookChanged();
+        }
+    }
+
+    /// <summary>실제로 보이는 테마. 밝은 모드인데 다크를 골라 두었으면 기본으로 보인다.</summary>
+    public ThemeOption ShownTheme => !FollowsWindows || _windowsIsDark == (_theme.Key == ThemeOption.DarkKey) ? _theme
+        : _windowsIsDark ? Themes.First(t => t.Key == ThemeOption.DarkKey)
+        : Themes[0];
+
+    /// <summary>보이는 테마가 고른 것과 다를 때의 설명. 같으면 비어 있다.</summary>
+    public string FollowNote => ShownTheme == _theme ? ""
+        : $"지금은 Windows가 {(_windowsIsDark ? "다크" : "밝은")} 모드라 {ShownTheme.Name}{(_windowsIsDark ? "로" : "으로")} 보여요";
+
+    /// <summary>보이는 테마의 파일들. 뒤의 것이 앞의 것을 덮는다.</summary>
+    public IEnumerable<string> ThemeFiles =>
+        new[] { ShownTheme.File, ShownTheme.HasNoteColors ? _noteColor.File : null }.OfType<string>();
+
+    private void OnLookChanged()
+    {
+        LookChanged?.Invoke();
+        OnPropertyChanged(nameof(FollowNote));
+        OnPropertyChanged(nameof(LineThickness));
+        OnPropertyChanged(nameof(RingThickness));
+        OnPropertyChanged(nameof(HasRing));
+    }
+
+    private static string? SavedKey(string key) => key.Length == 0 ? null : key;
+
+    // ───────── 선 굵기 ─────────
+
     public IReadOnlyList<LineWidthOption> LineWidths { get; } = [new(1, "얇게"), new(2, "보통"), new(3, "굵게")];
 
     public LineWidthOption LineWidth
@@ -116,11 +210,25 @@ public sealed class SettingsViewModel : ObservableObject
             if (value is null || !Set(ref _lineWidth, value))
                 return;
             OnPropertyChanged(nameof(LineThickness));
+            OnPropertyChanged(nameof(RingThickness));
             _store.Update(s => s.LineWidth = value.Width);
         }
     }
 
-    public Thickness LineThickness => new(_lineWidth.Width);
+    /// <summary>할 일 줄에 긋는 선의 굵기. 테마에 따라 둘레에, 아래에만, 또는 긋지 않는다.</summary>
+    public Thickness LineThickness => ShownTheme.LinePlace switch
+    {
+        LinePlace.Under => new(0, 0, 0, _lineWidth.Width),
+        LinePlace.Check => new(0),
+        _ => new(_lineWidth.Width),
+    };
+
+    /// <summary>선을 줄이 아니라 체크의 둘레에 긋는 테마인지.</summary>
+    public bool HasRing => ShownTheme.LinePlace == LinePlace.Check;
+
+    public Thickness RingThickness => new(_lineWidth.Width);
+
+    // ───────── 투명도 ─────────
 
     /// <summary>100이면 창이 아예 안 보이므로 조금 남긴다.</summary>
     public static double MaxTransparency => 90;

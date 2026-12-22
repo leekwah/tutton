@@ -2,7 +2,7 @@ using System.Windows.Media;
 
 namespace Tutton.ViewModels;
 
-/// <summary>할 일 하나에 입히는 색. 띠는 고른 색 그대로, 글자와 체크는 같은 계열의 읽기 좋은 진한 색이다.</summary>
+/// <summary>할 일 하나에 입히는 색. 띠는 고른 색 그대로, 글자와 체크는 같은 계열에서 지금 테마의 바탕 위에 잘 읽히는 색이다.</summary>
 public sealed class TodoColor
 {
     /// <summary>할 일과 함께 저장되는 이름. 색을 고쳐도 바뀌지 않아서, 그 색을 쓰는 할 일이 모두 새 색을 따라간다.</summary>
