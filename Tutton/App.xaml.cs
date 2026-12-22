@@ -38,6 +38,7 @@ public partial class App : Application
 
         var settings = new SettingsViewModel(store, new StartupRegistration());
         _window = new MainWindow(new MainViewModel(store, new FontCatalog(), settings), store);
+        _window.Closed += (_, _) => Shutdown(); // ShutdownMode가 OnExplicitShutdown이라 창이 닫혀도 저절로 끝나지 않는다.
         _tray = new TrayIcon(open: _window.ShowAndActivate, exit: ExitApp);
         store.SaveFailed += ex => _tray?.Notify("저장하지 못했습니다", ex.Message);
         settings.StartupChangeFailed += ex => _tray?.Notify("자동 실행 설정을 바꾸지 못했습니다", ex.Message);
@@ -56,9 +57,8 @@ public partial class App : Application
         if (_window is not null)
         {
             _window.AllowClose = true;
-            _window.Close();
+            _window.Close(); // Closed에서 앱을 끝낸다.
         }
-        Shutdown();
     }
 
     /// <summary>Windows 종료나 로그아웃은 막지 않는다.</summary>

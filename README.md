@@ -11,13 +11,25 @@
 
 데이터는 `%AppData%\TodoList\data.json`에 저장됩니다.
 
-## 설정
+## 배포용 exe 만들기
 
+```
+dotnet publish Tutton -p:PublishProfile=SingleFile
+```
+
+`artifacts\Tutton.exe` 하나가 만들어집니다(약 75MB, 64비트 Windows용). .NET까지 들어 있어서 받는 사람은 아무것도 설치하지 않아도 됩니다. 설정과 이유는 `Tutton/Properties/PublishProfiles/SingleFile.pubxml`에 있습니다.
+
+- WPF의 네이티브 DLL은 처음 실행할 때 `%Temp%\.net` 아래에 풀립니다.
+- .NET 보안 업데이트는 exe에 자동으로 반영되지 않습니다. 새 SDK로 다시 만들어 배포해야 합니다.
+
+## 설정
 제목줄의 톱니바퀴를 누르면 열립니다. 바꾼 값은 바로 저장됩니다.
 
-- **Windows 시작 시 자동 실행:** 기본값은 꺼짐. 지금 실행 중인 `Tutton.exe`의 경로를 현재 사용자의 `Run` 레지스트리 키에 적습니다. 폴더를 옮기면 다시 켜야 합니다.
+- **Windows 시작 시 자동 실행:** 기본값은 꺼짐. 지금 실행 중인 `Tutton.exe`의 경로를 현재 사용자의 `Run` 레지스트리 키에 적습니다. 파일을 옮기거나 이름을 바꾸면 다시 켜야 합니다.
+- **X를 눌러도 트레이에 남기기:** X나 Alt+F4를 처음 누르면 트레이로 숨길지 종료할지 한 번 묻고, 고른 것을 저장합니다. 여기서 바꿀 수 있습니다.
 - **글꼴:** 포함한 글꼴과 PC에 설치된 글꼴 중에서 고릅니다.
 - **문구 설정:** 누르면 펼쳐집니다. 입력칸의 안내 문구와 할 일이 없을 때의 문구. 비우면 기본 문구로 돌아갑니다.
+- **라이선스:** 앱에 들어 있는 글꼴과 .NET의 라이선스 전문을 보여 줍니다.
 
 ## 단축키
 
@@ -31,7 +43,7 @@
 | F2 | 제목 고치기 (Enter 저장, Esc 취소). 제목을 클릭해도 된다 |
 | Esc | 설정 화면에서 할 일로 돌아가기 |
 | Alt+방향키 | 창 옮기기 |
-| Alt+F4 | 트레이로 숨기기 |
+| Alt+F4 | X 버튼과 같음. 트레이로 숨기기 또는 종료 |
 
 ## 폴더 구조
 
@@ -48,6 +60,7 @@ Tutton/
 │  ├─ SingleInstance.cs   중복 실행 막기
 │  ├─ TrayIcon.cs         NotifyIcon
 │  ├─ FontCatalog.cs      포함한 글꼴 + PC 글꼴 목록
+│  ├─ LicenseNotices.cs   exe 안의 라이선스 전문 읽기
 │  └─ StartupRegistration.cs  Windows 시작 시 자동 실행(레지스트리)
 ├─ Controls/
 │  ├─ InsetSurface.cs     안으로 들어간 면을 그리는 요소
@@ -55,7 +68,8 @@ Tutton/
 ├─ Themes/
 │  ├─ Theme.xaml          색, 모서리, 그림자 값은 모두 여기
 │  └─ Styles.xaml         컨트롤 템플릿
-└─ Assets/Fonts/          글꼴과 라이선스
+├─ Properties/PublishProfiles/  배포용 exe 설정
+└─ Assets/                글꼴(Fonts), .NET 라이선스(Licenses), 아이콘
 ```
 
 ## 핵심 코드가 이렇게 된 이유
@@ -75,15 +89,15 @@ Effect를 건 요소는 자식까지 비트맵으로 그려집니다. 글자의 
 **위치는 실제 픽셀로 저장한다** (`MainWindow.xaml.cs`)
 `Window.Left/Top`은 모니터 배율에 따라 뜻이 달라집니다. 배율이 다른 모니터를 섞어 써도 같은 자리에 돌아오도록 Win32 좌표를 씁니다. 화면 밖인지 판단하는 계산은 화면 API와 떼어 놓아 따로 테스트할 수 있습니다.
 
-**닫기는 한곳에서 막는다** (`MainWindow.OnClosing`)
-X 버튼과 Alt+F4가 모두 `OnClosing`을 지나므로 여기서만 숨기기로 바꿉니다. `ShutdownMode="OnExplicitShutdown"`이라 창이 없어도 앱은 계속 돌고, 트레이의 "종료"만 `Shutdown()`을 부릅니다.
+**닫기는 한곳에서 정한다** (`MainWindow.OnClosing`)
+X 버튼과 Alt+F4가 모두 `OnClosing`을 지나므로 여기서만 묻기, 숨기기, 종료를 나눕니다. 아직 고르지 않은 상태는 `data.json`의 `closeToTray`가 `null`인 것으로 구별합니다. `ShutdownMode="OnExplicitShutdown"`이라 창을 숨겨도 앱은 계속 돌고, 창이 정말 닫혔을 때만 `App`이 `Shutdown()`을 부릅니다.
 
 **취소선을 직접 긋는다** (`MainWindow.xaml`의 `DoneStrike`)
 기본 취소선은 글꼴 파일에 적힌 높이를 쓰는데, 포함한 글꼴들은 그 값이 글자 위쪽입니다. 기준선에서 글자 크기에 비례해 올린 위치에 그어 글꼴이 바뀌어도 가운데를 지나게 했습니다.
 
 ## 글꼴
 
-글꼴 파일은 `Tutton/Assets/Fonts/`에 이미 들어 있습니다. 모두 SIL Open Font License 1.1이라 앱에 포함해 배포할 수 있고, 라이선스 전문(`OFL-*.txt`)이 빌드 결과의 `Licenses` 폴더에 함께 복사됩니다. 파일을 지워도 빌드되며 맑은 고딕으로 표시됩니다.
+글꼴 파일은 `Tutton/Assets/Fonts/`에 이미 들어 있습니다. 모두 SIL Open Font License 1.1이라 앱에 포함해 배포할 수 있고, 라이선스 전문(`OFL-*.txt`)은 exe 안에 들어가 설정 화면의 "라이선스"에서 볼 수 있습니다. 글꼴 파일(`.ttf`)을 지워도 빌드되며 맑은 고딕으로 표시됩니다.
 
 | 이름 | 파일 | 한글 |
 | --- | --- | --- |
@@ -104,7 +118,7 @@ X 버튼과 Alt+F4가 모두 `OnClosing`을 지나므로 여기서만 숨기기�
 - [ ] 마우스로 눌렀을 때는 포커스 테두리가 없고, Tab으로 옮기면 보인다
 - [ ] 완료할 때 글자색이 부드럽게 옅어진다
 - [ ] 핀을 켜면 다른 창 위에 남고, 끄면 가려진다
-- [ ] 창이 떠 있어도 작업표시줄에는 나오지 않고, X와 Alt+F4로 숨긴 뒤 트레이 아이콘으로 다시 열린다
+- [ ] 창이 떠 있어도 작업표시줄에는 나오지 않고, "트레이로 숨기기"를 고르면 X와 Alt+F4로 숨긴 뒤 트레이 아이콘으로 다시 열린다
 - [ ] 숨긴 상태에서 앱을 다시 실행하면 기존 창이 맨 앞으로 나온다
 - [ ] PC 글꼴 목록이 뜨고, 고른 글꼴이 다시 실행해도 유지된다
 - [ ] 배율이 다른 모니터로 옮겼다가 다시 실행해도 같은 자리에 뜬다

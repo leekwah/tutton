@@ -212,6 +212,33 @@
         </Setter>
     </Style>
 
+    <!-- 묻는 창에서 고르는 버튼. 할 일 한 줄과 같은 모양이다. -->
+    <Style x:Key="ChoiceButton" TargetType="Button">
+        <Setter Property="MinHeight" Value="42" />
+        <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource ItemFocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <Border Style="{StaticResource RaisedShadowLayer}" />
+                        <Border x:Name="Face" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource EdgeBrush}"
+                                BorderThickness="{StaticResource EdgeThickness}" CornerRadius="{StaticResource ItemRadius}" />
+                        <ContentPresenter Margin="18,6" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Face" Property="Background" Value="{StaticResource ButtonHoverBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Face" Property="Background" Value="{StaticResource HoverBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="InputBox" TargetType="TextBox">
         <Setter Property="Height" Value="42" />
         <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
@@ -303,6 +330,29 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <!-- 읽기만 하는 긴 글. 라이선스 버튼이 눌린 동안만 보인다. -->
+    <Style x:Key="NoticeBox" TargetType="TextBox">
+        <Setter Property="Visibility" Value="Collapsed" />
+        <Setter Property="IsReadOnly" Value="True" />
+        <Setter Property="IsUndoEnabled" Value="False" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="FontFamily" Value="Malgun Gothic" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <ScrollViewer x:Name="PART_ContentHost" Style="{StaticResource ThinScrollViewer}" Padding="0,0,10,0" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsChecked, ElementName=LicenseButton}" Value="True">
+                <Setter Property="Visibility" Value="Visible" />
+            </DataTrigger>
+        </Style.Triggers>
     </Style>
 
     <Style x:Key="FontListItem" TargetType="ListBoxItem">

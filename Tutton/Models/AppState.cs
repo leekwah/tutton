@@ -18,6 +18,9 @@ public sealed class AppState
 
     public bool IsPinned { get; set; }
 
+    /// <summary>X를 누르면 트레이에 남을지(true), 종료할지(false). 아직 고르지 않았으면 null이고 그때 한 번 묻는다.</summary>
+    public bool? CloseToTray { get; set; }
+
     /// <summary>선택한 글꼴의 <c>FontOption.Key</c>. null이면 기본 글꼴.</summary>
     public string? Font { get; set; }
 }

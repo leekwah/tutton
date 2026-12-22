@@ -1,4 +1,3 @@
-using System.IO;
 using Microsoft.Win32;
 
 namespace Tutton.Services;
@@ -12,10 +11,11 @@ public sealed class StartupRegistration(string keyPath = StartupRegistration.Run
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string ValueName = "Tutton";
 
+    // 받은 파일 이름이 "Tutton (1).exe"처럼 바뀌어도 맞도록 실제로 실행 중인 파일의 경로를 쓴다.
     // 경로에 빈칸이 있어도 하나로 읽히도록 따옴표로 감싼다.
-    private static string Command => $"\"{Path.Combine(AppContext.BaseDirectory, "Tutton.exe")}\"";
+    private static string Command => $"\"{Environment.ProcessPath}\"";
 
-    /// <summary>앱 폴더를 옮겨 예전 경로가 남아 있으면 실행되지 않으므로 꺼진 것으로 본다.</summary>
+    /// <summary>실행 파일을 옮겨 예전 경로가 남아 있으면 실행되지 않으므로 꺼진 것으로 본다.</summary>
     public bool IsEnabled
     {
         get

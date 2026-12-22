@@ -38,7 +38,7 @@ public partial class MainWindow : Window
         _ = new EnterInput(EmptyHintBox, SaveHints);
     }
 
-    /// <summary>true일 때만 창이 정말 닫힌다. 트레이의 "종료"와 Windows 종료에서 켠다.</summary>
+    /// <summary>true면 설정과 상관없이 창이 정말 닫힌다. 트레이의 "종료"와 Windows 종료에서 켜고, 묻지 않는다.</summary>
     public bool AllowClose { get; set; }
 
     public static readonly DependencyProperty IsKeyboardModeProperty = DependencyProperty.Register(
@@ -72,13 +72,48 @@ public partial class MainWindow : Window
         SaveHints(); // Alt+F4나 종료는 포커스를 옮기지 않아 LostFocus 저장이 일어나지 않을 수 있다.
         if (AllowClose)
             return;
-        e.Cancel = true;
         FontPopup.IsOpen = false;
+        if (_viewModel.Settings.AsksOnClose)
+        {
+            e.Cancel = true;
+            ShowClosePrompt();
+            return;
+        }
+        if (!_viewModel.Settings.ClosesToTray)
+            return; // 창이 닫히면 App이 앱을 끝낸다.
+        e.Cancel = true;
         SettingsButton.IsChecked = false; // 다시 열었을 때는 할 일부터 보인다.
         Hide();
     }
 
-    private void HideButton_Click(object sender, RoutedEventArgs e) => Close();
+    private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();
+
+    // ───────── X를 처음 눌렀을 때 묻기 ─────────
+
+    private void ShowClosePrompt()
+    {
+        ClosePrompt.Visibility = Visibility.Visible;
+        Page.IsEnabled = false;
+        TrayChoice.Focus();
+    }
+
+    private void HideClosePrompt()
+    {
+        ClosePrompt.Visibility = Visibility.Collapsed;
+        Page.IsEnabled = true;
+    }
+
+    private void TrayChoice_Click(object sender, RoutedEventArgs e) => ChooseClose(toTray: true);
+
+    private void ExitChoice_Click(object sender, RoutedEventArgs e) => ChooseClose(toTray: false);
+
+    /// <summary>고른 것을 저장하고 다시 닫는다. 이제는 묻지 않고 고른 대로 된다.</summary>
+    private void ChooseClose(bool toTray)
+    {
+        HideClosePrompt();
+        _viewModel.Settings.ClosesToTray = toTray;
+        Close();
+    }
 
     // ───────── 위치 ─────────
     // Window.Left/Top은 모니터 배율에 따라 뜻이 달라지는 논리 단위다.
@@ -215,19 +250,28 @@ public partial class MainWindow : Window
     /// <summary>지금 보이는 화면으로 포커스를 옮긴다. 설정 화면이면 입력칸이 숨어 있어 포커스를 받지 못한다.</summary>
     private void FocusPage()
     {
-        if (SettingsButton.IsChecked == true)
+        if (ClosePrompt.IsVisible)
+            TrayChoice.Focus();
+        else if (SettingsButton.IsChecked == true)
             SettingsButton.Focus();
         else
             InputBox.Focus();
     }
 
-    private void SettingsButton_Unchecked(object sender, RoutedEventArgs e) => HintsButton.IsChecked = false;
+    private void SettingsButton_Unchecked(object sender, RoutedEventArgs e) =>
+        HintsButton.IsChecked = LicenseButton.IsChecked = false;
 
     /// <summary>글꼴이 크면 펼친 칸이 창 아래로 넘칠 수 있으므로 보이는 곳까지 스크롤한다.</summary>
     private void HintsButton_Checked(object sender, RoutedEventArgs e)
     {
         HintsPanel.UpdateLayout();
         HintsPanel.BringIntoView();
+    }
+
+    private void LicenseButton_Checked(object sender, RoutedEventArgs e)
+    {
+        LicenseBox.UpdateLayout();
+        LicenseBox.BringIntoView();
     }
 
     private void SaveHints()
@@ -239,7 +283,13 @@ public partial class MainWindow : Window
     // Preview가 아닌 KeyDown이라서, 제목 고치기나 글꼴 목록이 먼저 쓴 Esc는 여기까지 오지 않는다.
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        if (e.Key == Key.Escape && SettingsButton.IsChecked == true)
+        if (e.Key == Key.Escape && ClosePrompt.IsVisible)
+        {
+            HideClosePrompt(); // 고르지 않았으므로 다음에 X를 누르면 다시 묻는다.
+            FocusPage();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape && SettingsButton.IsChecked == true)
         {
             SettingsButton.IsChecked = false;
             SettingsButton.Focus();
@@ -280,7 +330,7 @@ public partial class MainWindow : Window
     {
         IsKeyboardMode = true;
 
-        if (e.Key == Key.F2)
+        if (e.Key == Key.F2 && !ClosePrompt.IsVisible)
         {
             BeginTitleEdit();
             e.Handled = true;

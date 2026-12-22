@@ -47,6 +47,22 @@ public sealed class SettingsViewModel : ObservableObject
         }
     }
 
+    /// <summary>X를 누르면 트레이에 남을지. 고르기 전에는 켜진 것으로 보이고, <see cref="AsksOnClose"/>가 true다.</summary>
+    public bool ClosesToTray
+    {
+        get => _store.State.CloseToTray ?? true;
+        set
+        {
+            if (value == _store.State.CloseToTray)
+                return;
+            _store.Update(s => s.CloseToTray = value);
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>X를 눌렀을 때 어떻게 할지 아직 고른 적이 없는지.</summary>
+    public bool AsksOnClose => _store.State.CloseToTray is null;
+
     /// <summary>입력칸이 비었을 때의 문구. 비우면 기본 문구로 돌아간다.</summary>
     public string InputHint
     {
@@ -70,6 +86,9 @@ public sealed class SettingsViewModel : ObservableObject
                 _store.Update(s => s.EmptyHint = hint == DefaultEmptyHint ? null : hint);
         }
     }
+
+    /// <summary>앱에 들어 있는 글꼴과 .NET의 라이선스 전문.</summary>
+    public string LicenseText { get; } = LicenseNotices.Load();
 
     private static string OrDefault(string? text, string fallback) =>
         string.IsNullOrWhiteSpace(text) ? fallback : text.Trim();
