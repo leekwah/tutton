@@ -1,5 +1,7 @@
 <!--
-    창은 360x440이고 그 안의 카드가 320x400이다. 바깥 20px은 그림자가 그려질 투명한 여백이다.
+    창은 처음에 360x440이고 그 안의 카드가 320x400이다. 바깥 20px은 그림자가 그려질 투명한 여백이다.
+    ResizeMode가 NoResize인 이유: WPF의 크기 조절은 보이지 않는 여백의 끝을 잡게 되어 있다.
+    보이는 카드의 가장자리를 잡도록 MainWindow.xaml.cs의 WndProc에서 직접 알려 준다.
     ClearTypeHint: 투명 창에서는 ClearType이 꺼지는데, 글자 뒤가 불투명하므로 다시 켜도 된다고 알려 준다.
 -->
 <Window x:Class="Tutton.MainWindow"
@@ -13,7 +15,7 @@
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance vm:MainViewModel}"
         Title="할 일" Icon="Assets/app.ico" ShowInTaskbar="{Binding Settings.ShowsInTaskbar}"
-        Width="360" Height="440"
+        Width="360" Height="440" MinWidth="300" MinHeight="320"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
         Topmost="{Binding IsPinned}"
         FontFamily="{Binding SelectedFont.Family}" FontSize="{Binding SelectedFont.Size}"
@@ -109,6 +111,8 @@
     </Window.Resources>
 
     <Grid x:Name="Card" Margin="20">
+        <!-- 완전히 투명한 곳의 마우스는 뒤의 창으로 넘어간다. 카드 바로 바깥도 잡히도록 눈에 띄지 않을 만큼만 칠한다. -->
+        <Border x:Name="ResizeGrip" Margin="-6" Background="#01000000" CornerRadius="32" />
         <Border Background="{StaticResource SurfaceBrush}" CornerRadius="{StaticResource WindowRadius}"
                 Effect="{StaticResource WindowShadow}" />
         <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource EdgeBrush}"

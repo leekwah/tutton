@@ -13,15 +13,15 @@ using Screen = System.Windows.Forms.Screen;
 
 namespace Tutton;
 
-/// <summary>창의 동작만 다룬다. 끌기, 숨기기, 위치, 키보드 포커스, 제목 고치기, 색 고르는 창, 설정 화면.</summary>
+/// <summary>창의 동작만 다룬다. 끌기, 숨기기, 위치와 크기, 키보드 포커스, 제목 고치기, 색 고르는 창, 설정 화면.</summary>
 public partial class MainWindow : Window
 {
-    private const double KeyboardMoveStep = 16;
+    private const double KeyboardStep = 16;
 
     private readonly MainViewModel _viewModel;
     private readonly StateStore _store;
     private readonly EnterInput _newTodoInput;
-    private bool _movedByKeyboard;
+    private bool _placedByKeyboard;
     private Point _titlePressedAt;
     private TodoItemViewModel? _coloringItem;
 
@@ -31,6 +31,8 @@ public partial class MainWindow : Window
         _store = store;
         DataContext = viewModel;
         InitializeComponent();
+        if (store.State is { WindowWidth: { } width, WindowHeight: { } height })
+            (Width, Height) = (Math.Max(MinWidth, width), Math.Max(MinHeight, height));
 
         _newTodoInput = new EnterInput(InputBox, AddTodo);
         _newTodoInput.CompositionChanged += UpdatePlaceholder;
@@ -117,13 +119,14 @@ public partial class MainWindow : Window
         Close();
     }
 
-    // ───────── 위치 ─────────
+    // ───────── 위치와 크기 ─────────
     // Window.Left/Top은 모니터 배율에 따라 뜻이 달라지는 논리 단위다.
     // 배율이 다른 모니터가 섞여도 같은 자리에 돌아오도록 실제 픽셀로 저장하고 옮긴다.
 
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
+        HwndSource.FromHwnd(Handle).AddHook(WndProc);
         if (_store.State is { WindowX: { } x, WindowY: { } y })
         {
             MoveTo(x, y);
@@ -140,25 +143,66 @@ public partial class MainWindow : Window
     private void DragWindow()
     {
         DragMove(); // 마우스를 놓을 때까지 돌아오지 않는다.
-        SavePosition();
+        SavePlacement();
     }
+
+    /// <summary>
+    /// 마우스가 카드의 가장자리에 있으면 Windows에 "여기는 창의 테두리"라고 답한다.
+    /// NoResize 창이라 커서를 바꾸고 크기 조절을 시작하는 것은 직접 하고, 끄는 동안의 처리는 Windows에 맡긴다.
+    /// </summary>
+    private IntPtr WndProc(IntPtr window, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int setCursor = 0x0020, hitTest = 0x0084, borderPressed = 0x00A1, sysCommand = 0x0112, sizeCommand = 0xF000, exitSizeMove = 0x0232;
+        switch (message)
+        {
+            case hitTest:
+                // 화면 좌표가 16비트씩 들어 있다. 왼쪽 모니터에서는 음수이므로 부호를 살려 꺼낸다.
+                var screen = new Point((short)(lParam.ToInt64() & 0xFFFF), (short)((lParam.ToInt64() >> 16) & 0xFFFF));
+                var radius = ((CornerRadius)FindResource("WindowRadius")).TopLeft;
+                var edge = ResizeBorder.HitTest(Card.PointFromScreen(screen), Card.RenderSize, radius);
+                if (edge == ResizeEdge.None)
+                    break;
+                handled = true;
+                return (IntPtr)(int)edge;
+            case setCursor when CursorOf((ResizeEdge)(lParam.ToInt64() & 0xFFFF)) is var cursor and not 0:
+                SetCursor(LoadCursor(IntPtr.Zero, cursor));
+                handled = true;
+                return 1;
+            case borderPressed when wParam is >= (int)ResizeEdge.Left and <= (int)ResizeEdge.BottomRight:
+                // 명령에 더하는 방향 번호는 왼쪽이 1이고 순서가 ResizeEdge와 같다.
+                handled = true;
+                SendMessage(window, sysCommand, sizeCommand + wParam - (int)ResizeEdge.Left + 1, lParam);
+                break;
+            case exitSizeMove: // 끄는 동안 계속 저장하지 않고 마우스를 놓았을 때 한 번만 저장한다.
+                SavePlacement();
+                break;
+        }
+        return IntPtr.Zero;
+    }
+
+    /// <summary>가장자리의 방향에 맞는 화살표. Win32가 IDC_SIZE*로 정해 둔 번호이고, 가장자리가 아니면 0이다.</summary>
+    private static int CursorOf(ResizeEdge edge) => edge switch
+    {
+        ResizeEdge.TopLeft or ResizeEdge.BottomRight => 32642,
+        ResizeEdge.TopRight or ResizeEdge.BottomLeft => 32643,
+        ResizeEdge.Left or ResizeEdge.Right => 32644,
+        ResizeEdge.Top or ResizeEdge.Bottom => 32645,
+        _ => 0,
+    };
 
     private void MoveIntoView()
     {
-        var scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
-        var margin = (int)Math.Round(Card.Margin.Left * scale);
-        var title = (int)Math.Round(TitleBar.ActualHeight * scale);
-        var window = GetBounds();
-        var card = new PixelRect(window.X + margin, window.Y + margin, window.Width - 2 * margin, window.Height - 2 * margin);
-
-        var areas = Screen.AllScreens
-            .Select(s => new PixelRect(s.WorkingArea.X, s.WorkingArea.Y, s.WorkingArea.Width, s.WorkingArea.Height))
-            .ToList();
-        var visible = WindowPlacement.EnsureVisible(card, title, areas);
-        if (visible == card)
-            return;
-        MoveTo(visible.X - margin, visible.Y - margin);
-        SavePosition();
+        // 배율이 다른 모니터로 옮겨지면 창의 픽셀 크기가 바뀌므로 한 번 더 확인한다.
+        for (var pass = 0; pass < 2; pass++)
+        {
+            var title = (int)Math.Round(TitleBar.ActualHeight * VisualTreeHelper.GetDpi(this).DpiScaleX);
+            var card = GetCardBounds();
+            var visible = WindowPlacement.EnsureVisible(card, title, [.. Screen.AllScreens.Select(WorkAreaOf)]);
+            if (visible == card)
+                return;
+            SetCardBounds(visible);
+            SavePlacement();
+        }
     }
 
     private void MoveBy(double dx, double dy)
@@ -168,14 +212,25 @@ public partial class MainWindow : Window
         MoveTo(window.X + (int)(dx * scale), window.Y + (int)(dy * scale));
     }
 
-    private void SavePosition()
+    private void ResizeBy(double dx, double dy)
+    {
+        var scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        var margin = 2 * Card.Margin.Left;
+        SetCardBounds(WindowPlacement.Resize(GetCardBounds(), (int)(dx * scale), (int)(dy * scale),
+            (int)Math.Ceiling((MinWidth - margin) * scale), (int)Math.Ceiling((MinHeight - margin) * scale),
+            WorkAreaOf(Screen.FromHandle(Handle))));
+    }
+
+    private void SavePlacement()
     {
         if (WindowState != WindowState.Normal)
             return;
         var window = GetBounds();
-        if (window.X == _store.State.WindowX && window.Y == _store.State.WindowY)
+        var size = (Width: Math.Round(ActualWidth, 2), Height: Math.Round(ActualHeight, 2));
+        var saved = _store.State;
+        if ((window.X, window.Y) == (saved.WindowX, saved.WindowY) && size == (saved.WindowWidth, saved.WindowHeight))
             return;
-        _store.Update(s => (s.WindowX, s.WindowY) = (window.X, window.Y));
+        _store.Update(s => (s.WindowX, s.WindowY, s.WindowWidth, s.WindowHeight) = (window.X, window.Y, size.Width, size.Height));
     }
 
     // ───────── 제목 고치기 ─────────
@@ -349,16 +404,19 @@ public partial class MainWindow : Window
         {
             (double X, double Y) step = e.SystemKey switch
             {
-                Key.Left => (-KeyboardMoveStep, 0),
-                Key.Right => (KeyboardMoveStep, 0),
-                Key.Up => (0, -KeyboardMoveStep),
-                Key.Down => (0, KeyboardMoveStep),
+                Key.Left => (-KeyboardStep, 0),
+                Key.Right => (KeyboardStep, 0),
+                Key.Up => (0, -KeyboardStep),
+                Key.Down => (0, KeyboardStep),
                 _ => default,
             };
             if (step != default)
             {
-                MoveBy(step.X, step.Y);
-                _movedByKeyboard = true;
+                if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+                    ResizeBy(step.X, step.Y);
+                else
+                    MoveBy(step.X, step.Y);
+                _placedByKeyboard = true;
                 e.Handled = true;
             }
         }
@@ -368,11 +426,11 @@ public partial class MainWindow : Window
     protected override void OnPreviewKeyUp(KeyEventArgs e)
     {
         // 누르고 있는 동안 계속 저장하지 않고 키를 뗐을 때 한 번만 저장한다.
-        if (_movedByKeyboard)
+        if (_placedByKeyboard)
         {
-            _movedByKeyboard = false;
+            _placedByKeyboard = false;
             MoveIntoView();
-            SavePosition();
+            SavePlacement();
         }
         base.OnPreviewKeyUp(e);
     }
@@ -570,6 +628,25 @@ public partial class MainWindow : Window
     private void MoveTo(int x, int y) =>
         SetWindowPos(Handle, IntPtr.Zero, x, y, 0, 0, NoSize | NoZOrder | NoActivate);
 
+    /// <summary>그림자 여백의 실제 픽셀 폭. 화면에 맞추는 계산은 눈에 보이는 카드로 하고, 창에는 이만큼을 더한다.</summary>
+    private int ShadowMargin => (int)Math.Round(Card.Margin.Left * VisualTreeHelper.GetDpi(this).DpiScaleX);
+
+    private PixelRect GetCardBounds()
+    {
+        var (window, margin) = (GetBounds(), ShadowMargin);
+        return new PixelRect(window.X + margin, window.Y + margin, window.Width - 2 * margin, window.Height - 2 * margin);
+    }
+
+    private void SetCardBounds(PixelRect card)
+    {
+        var margin = ShadowMargin;
+        SetWindowPos(Handle, IntPtr.Zero, card.X - margin, card.Y - margin,
+            card.Width + 2 * margin, card.Height + 2 * margin, NoZOrder | NoActivate);
+    }
+
+    private static PixelRect WorkAreaOf(Screen screen) =>
+        new(screen.WorkingArea.X, screen.WorkingArea.Y, screen.WorkingArea.Width, screen.WorkingArea.Height);
+
     private const uint NoSize = 0x0001, NoZOrder = 0x0004, NoActivate = 0x0010;
 
     [StructLayout(LayoutKind.Sequential)]
@@ -581,6 +658,15 @@ public partial class MainWindow : Window
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetWindowRect(IntPtr window, out NativeRect rect);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr LoadCursor(IntPtr instance, IntPtr name);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SetCursor(IntPtr cursor);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

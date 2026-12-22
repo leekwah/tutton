@@ -16,6 +16,10 @@ public sealed class AppState
     public int? WindowX { get; set; }
     public int? WindowY { get; set; }
 
+    /// <summary>그림자 여백까지 포함한 창의 크기. 위치와 달리 배율이 바뀌어도 같은 크기로 보이도록 WPF의 논리 단위다. 저장한 적이 없으면 null.</summary>
+    public double? WindowWidth { get; set; }
+    public double? WindowHeight { get; set; }
+
     public bool IsPinned { get; set; }
 
     /// <summary>창이 보이는 동안 작업표시줄에도 아이콘을 둘지. 기본은 트레이에만 둔다.</summary>

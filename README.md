@@ -11,6 +11,8 @@
 
 데이터는 `%AppData%\TodoList\data.json`에 저장됩니다.
 
+창의 가장자리나 모서리를 끌면 크기가 바뀌고, 다음에 열어도 그 크기로 뜹니다. 글자 크기는 그대로이고 목록과 입력칸이 넓어집니다. 가장 작게는 260×280입니다(처음 크기는 320×400).
+
 ## 배포용 exe 만들기
 
 ```
@@ -46,6 +48,7 @@ dotnet publish Tutton -p:PublishProfile=SingleFile
 | F2 | 제목 고치기 (Enter 저장, Esc 취소). 제목을 클릭해도 된다 |
 | Esc | 설정 화면에서 할 일로 돌아가기 |
 | Alt+방향키 | 창 옮기기 |
+| Alt+Shift+방향키 | 창 크기 바꾸기 (→ ↓ 크게, ← ↑ 작게) |
 | Alt+F4 | X 버튼과 같음. 트레이로 숨기기 또는 종료 |
 
 ## 폴더 구조
@@ -54,12 +57,13 @@ dotnet publish Tutton -p:PublishProfile=SingleFile
 Tutton.sln
 Tutton/
 ├─ App.xaml(.cs)          앱의 수명: 단일 실행, 트레이, 종료
-├─ MainWindow.xaml(.cs)   화면과 창 동작: 끌기, 숨기기, 위치, 포커스, 제목 고치기, 색 고르기
+├─ MainWindow.xaml(.cs)   화면과 창 동작: 끌기, 숨기기, 위치와 크기, 포커스, 제목 고치기, 색 고르기
 ├─ ViewModels/            할 일 데이터와 명령. 창을 알지 못함
 ├─ Models/AppState.cs     data.json에 저장되는 모양
 ├─ Services/
 │  ├─ StateStore.cs       읽기, 안전한 저장, 손상 백업
-│  ├─ WindowPlacement.cs  화면 밖 판단(순수 계산)
+│  ├─ WindowPlacement.cs  화면 밖 판단, 키보드로 크기 바꾸기(순수 계산)
+│  ├─ ResizeBorder.cs     마우스가 창의 어느 가장자리에 있는지(순수 계산)
 │  ├─ SingleInstance.cs   중복 실행 막기
 │  ├─ TrayIcon.cs         NotifyIcon
 │  ├─ FontCatalog.cs      포함한 글꼴 + PC 글꼴 목록
@@ -91,6 +95,9 @@ Effect를 건 요소는 자식까지 비트맵으로 그려집니다. 글자의 
 
 **위치는 실제 픽셀로 저장한다** (`MainWindow.xaml.cs`)
 `Window.Left/Top`은 모니터 배율에 따라 뜻이 달라집니다. 배율이 다른 모니터를 섞어 써도 같은 자리에 돌아오도록 Win32 좌표를 씁니다. 화면 밖인지 판단하는 계산은 화면 API와 떼어 놓아 따로 테스트할 수 있습니다.
+
+**어디가 창의 가장자리인지 직접 알려 준다** (`MainWindow.WndProc`, `Services/ResizeBorder.cs`)
+창 둘레에는 그림자를 그릴 투명한 여백이 20px 있어서, WPF의 기본 크기 조절을 켜면 보이는 가장자리가 아니라 그 여백의 끝을 잡아야 합니다. 그래서 Windows가 "마우스가 창의 어느 부분에 있나?"(`WM_NCHITTEST`)라고 물을 때 보이는 카드를 기준으로 직접 답합니다. 커서 모양을 바꾸고 크기 조절을 시작하는 것도 직접 하지만, 마우스를 따라 창을 바꾸고 최소 크기를 지키는 일은 Windows가 처리합니다. 크기는 위치와 달리 논리 단위로 저장해서 모니터 배율이 바뀌어도 같은 크기로 보입니다.
 
 **닫기는 한곳에서 정한다** (`MainWindow.OnClosing`)
 X 버튼과 Alt+F4가 모두 `OnClosing`을 지나므로 여기서만 묻기, 숨기기, 종료를 나눕니다. 아직 고르지 않은 상태는 `data.json`의 `closeToTray`가 `null`인 것으로 구별합니다. `ShutdownMode="OnExplicitShutdown"`이라 창을 숨겨도 앱은 계속 돌고, 창이 정말 닫혔을 때만 `App`이 `Shutdown()`을 부릅니다.
@@ -131,6 +138,7 @@ X 버튼과 Alt+F4가 모두 `OnClosing`을 지나므로 여기서만 묻기, �
 - [ ] 한글을 조합하는 중에 Enter를 눌러도 마지막 글자가 남고 한 번만 추가된다 (예: "우유", "값", "빨래 널기")
 - [ ] 제목을 클릭해 한글로 고치고 Enter를 누르면 마지막 글자까지 저장된다
 - [ ] 제목을 끌면 창이 움직이고 고치기는 시작되지 않는다
+- [ ] 창의 네 변과 네 모서리를 끌면 크기가 바뀌고, 다시 실행해도 그 크기로 뜬다
 - [ ] 조합 중이던 글자를 지우면 안내 문구가 다시 보인다
 - [ ] 창 그림자가 부드럽고 글자가 또렷하다 (배율 100%, 125%, 150%)
 - [ ] 마우스로 눌렀을 때는 포커스 테두리가 없고, Tab으로 옮기면 보인다
