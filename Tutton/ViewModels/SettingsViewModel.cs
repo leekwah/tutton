@@ -47,6 +47,19 @@ public sealed class SettingsViewModel : ObservableObject
         }
     }
 
+    /// <summary>창이 보이는 동안 작업표시줄에도 아이콘을 둘지. 창의 ShowInTaskbar에 바인딩되어 바로 적용된다.</summary>
+    public bool ShowsInTaskbar
+    {
+        get => _store.State.ShowInTaskbar;
+        set
+        {
+            if (value == _store.State.ShowInTaskbar)
+                return;
+            _store.Update(s => s.ShowInTaskbar = value);
+            OnPropertyChanged();
+        }
+    }
+
     /// <summary>X를 누르면 트레이에 남을지. 고르기 전에는 켜진 것으로 보이고, <see cref="AsksOnClose"/>가 true다.</summary>
     public bool ClosesToTray
     {

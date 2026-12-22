@@ -12,7 +12,7 @@
         xmlns:vm="clr-namespace:Tutton.ViewModels"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance vm:MainViewModel}"
-        Title="할 일" Icon="Assets/app.ico" ShowInTaskbar="False"
+        Title="할 일" Icon="Assets/app.ico" ShowInTaskbar="{Binding Settings.ShowsInTaskbar}"
         Width="360" Height="440"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
         Topmost="{Binding IsPinned}"
@@ -208,6 +208,9 @@
                                 </CheckBox>
                                 <CheckBox Style="{StaticResource SettingCheckBox}" Margin="0,10,0,0" IsChecked="{Binding Settings.ClosesToTray}">
                                     <TextBlock Text="X를 눌러도 트레이에 남기기" TextWrapping="Wrap" />
+                                </CheckBox>
+                                <CheckBox Style="{StaticResource SettingCheckBox}" Margin="0,10,0,0" IsChecked="{Binding Settings.ShowsInTaskbar}">
+                                    <TextBlock Text="작업표시줄에 아이콘 보이기" TextWrapping="Wrap" />
                                 </CheckBox>
                                 <ToggleButton x:Name="FontButton" Margin="0,10,0,0" AutomationProperties.Name="글꼴"
                                               IsChecked="{Binding IsOpen, ElementName=FontPopup}">
