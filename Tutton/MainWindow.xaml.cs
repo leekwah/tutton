@@ -50,6 +50,12 @@ public partial class MainWindow : Window
         _viewModel.Items.CollectionChanged += (_, _) => ForgetTyping(InputBox);
         _ = new EnterInput(InputHintBox, SaveHints);
         _ = new EnterInput(EmptyHintBox, SaveHints);
+        viewModel.Settings.Update.PropertyChanged += Update_PropertyChanged;
+        if (store.State.Draft is { } draft)
+        {
+            InputBox.Text = draft;
+            ForgetDraft();
+        }
     }
 
     /// <summary>true면 설정과 상관없이 창이 정말 닫힌다. 트레이의 "종료"와 Windows 종료에서 켜고, 묻지 않는다.</summary>
@@ -487,6 +493,55 @@ public partial class MainWindow : Window
     {
         GeneralPanel.UpdateLayout();
         GeneralPanel.BringIntoView();
+    }
+
+    // ───────── 업데이트 ─────────
+
+    /// <summary>트레이 메뉴의 "업데이트 확인". 결과와 업데이트 버튼이 있는 설정 화면을 열고 바로 확인한다.</summary>
+    public void CheckUpdate()
+    {
+        HideClosePrompt();
+        SettingsButton.IsChecked = true;
+        GeneralButton.IsChecked = true;
+        ShowAndActivate();
+        UpdateButton.Focus();
+        ShowUpdatePanel();
+        _ = _viewModel.Settings.Update.CheckAsync();
+    }
+
+    /// <summary>고치던 것을 모두 저장하고, 아직 추가하지 않은 할 일은 다시 켜졌을 때 이어 쓰게 적어 둔다.</summary>
+    public void SaveForRestart()
+    {
+        EndTitleEdit(save: true);
+        EndTodoEdit(save: true);
+        SaveHints();
+        _store.Update(s => s.Draft = InputBox.Text.Length > 0 ? InputBox.Text : null);
+    }
+
+    public void ForgetDraft() => _store.Update(s => s.Draft = null);
+
+    private void UpdateButton_Click(object sender, RoutedEventArgs e) => _ = _viewModel.Settings.Update.RunAsync();
+
+    /// <summary>Enter를 누르고 있으면 Click이 되풀이되어, 확인에 이어 업데이트까지 눌릴 수 있다.</summary>
+    private void UpdateButton_PreviewKeyDown(object sender, KeyEventArgs e) => e.Handled = e.IsRepeat && e.Key == Key.Enter;
+
+    private void CancelUpdateButton_Click(object sender, RoutedEventArgs e)
+    {
+        UpdateButton.Focus(); // 취소 버튼은 곧 사라진다.
+        _viewModel.Settings.Update.Cancel();
+    }
+
+    /// <summary>안내와 취소 버튼이 새로 나오면 창 아래로 넘칠 수 있으므로 보이는 곳까지 스크롤한다.</summary>
+    private void Update_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(UpdateViewModel.Step))
+            ShowUpdatePanel();
+    }
+
+    private void ShowUpdatePanel()
+    {
+        UpdatePanel.UpdateLayout();
+        UpdatePanel.BringIntoView();
     }
 
     private void LookButton_Checked(object sender, RoutedEventArgs e)

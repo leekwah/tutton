@@ -9,7 +9,7 @@ public sealed class TrayIcon : IDisposable
     private readonly Forms.ContextMenuStrip _menu = new();
     private readonly System.Drawing.Icon _image;
 
-    public TrayIcon(Action open, Action exit)
+    public TrayIcon(Action open, Action checkUpdate, Action exit)
     {
         using (var stream = System.Windows.Application.GetResourceStream(
                    new Uri("pack://application:,,,/Assets/app.ico")).Stream)
@@ -18,6 +18,7 @@ public sealed class TrayIcon : IDisposable
         }
 
         _menu.Items.Add("열기", null, (_, _) => open());
+        _menu.Items.Add("업데이트 확인", null, (_, _) => checkUpdate());
         _menu.Items.Add("종료", null, (_, _) => exit());
 
         _icon = new Forms.NotifyIcon { Icon = _image, Text = "할 일", ContextMenuStrip = _menu, Visible = true };

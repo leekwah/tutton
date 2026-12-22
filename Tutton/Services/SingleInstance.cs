@@ -20,11 +20,19 @@ public sealed class SingleInstance : IDisposable
     }
 
     /// <summary>첫 실행이면 인스턴스를, 이미 실행 중이면 기존 앱에 신호를 보내고 null을 돌려준다.</summary>
-    public static SingleInstance? TryAcquire()
+    /// <param name="patience">이미 실행 중인 앱이 끝나기를 기다릴 시간. 업데이트로 다시 켜질 때 쓴다.</param>
+    public static SingleInstance? TryAcquire(TimeSpan patience)
     {
         // 이벤트를 먼저 만든다. 첫 번째 앱이 아직 기다리기 전이어도 신호가 남아 있다가 전달된다.
         var showRequest = new EventWaitHandle(false, EventResetMode.AutoReset, Name + "-show");
+        var deadline = Environment.TickCount64 + (long)patience.TotalMilliseconds;
         var mutex = new Mutex(initiallyOwned: false, Name, out var isFirst);
+        while (!isFirst && Environment.TickCount64 < deadline)
+        {
+            mutex.Dispose(); // 들고 있으면 이전 앱이 끝나도 이름이 남아서 첫 실행이 될 수 없다.
+            Thread.Sleep(100);
+            mutex = new Mutex(initiallyOwned: false, Name, out isFirst);
+        }
         if (isFirst)
             return new SingleInstance(mutex, showRequest);
 

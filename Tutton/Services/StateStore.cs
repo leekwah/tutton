@@ -98,7 +98,7 @@ public sealed class StateStore
     }
 
     /// <summary>백신이나 백업 프로그램이 파일을 잠깐 잡고 있는 경우를 넘긴다.</summary>
-    private static T Retry<T>(Func<T> action)
+    internal static T Retry<T>(Func<T> action)
     {
         for (var attempt = 1; ; attempt++)
         {

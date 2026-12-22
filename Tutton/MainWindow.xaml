@@ -309,6 +309,42 @@
                                     <CheckBox Style="{StaticResource SettingCheckBox}" Margin="0,10,0,0" IsChecked="{Binding Settings.ShowsInTaskbar}">
                                         <TextBlock Text="작업표시줄에 아이콘 보이기" TextWrapping="Wrap" />
                                     </CheckBox>
+                                    <StackPanel x:Name="UpdatePanel" DataContext="{Binding Settings.Update}">
+                                        <Button x:Name="UpdateButton" Style="{StaticResource ChoiceButton}" Margin="0,10,0,0"
+                                                HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding ActionText}"
+                                                AutomationProperties.HelpText="{Binding Status}" Click="UpdateButton_Click"
+                                                PreviewKeyDown="UpdateButton_PreviewKeyDown">
+                                            <DockPanel>
+                                                <TextBlock Text="{Binding ActionText}" />
+                                                <TextBlock Text="{Binding VersionText}" Margin="12,0,0,0" TextAlignment="Right"
+                                                           TextTrimming="CharacterEllipsis" Foreground="{StaticResource DoneTextBrush}" />
+                                            </DockPanel>
+                                        </Button>
+                                        <TextBlock Text="{Binding Status}" Margin="6,8,6,0" TextWrapping="Wrap">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{StaticResource DoneTextBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Status}" Value="">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <Button Content="취소" Click="CancelUpdateButton_Click">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource QuietButton}">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Step}" Value="Downloading">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                    </StackPanel>
                                 </StackPanel>
                                 <ToggleButton x:Name="LookButton" Style="{StaticResource SettingExpander}" Margin="0,10,0,0"
                                               Checked="LookButton_Checked">

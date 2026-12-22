@@ -18,8 +18,9 @@ public sealed class SettingsViewModel : ObservableObject
     private string _emptyHint;
     private LineWidthOption _lineWidth;
 
-    public SettingsViewModel(StateStore store, StartupRegistration startup)
+    public SettingsViewModel(StateStore store, StartupRegistration startup, UpdateViewModel update)
     {
+        Update = update;
         _store = store;
         _startup = startup;
         _runsAtStartup = startup.IsEnabled;
@@ -29,6 +30,8 @@ public sealed class SettingsViewModel : ObservableObject
     }
 
     public event Action<Exception>? StartupChangeFailed;
+
+    public UpdateViewModel Update { get; }
 
     public bool RunsAtStartup
     {

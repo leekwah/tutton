@@ -12,6 +12,9 @@ public sealed class AppState
     public string? InputHint { get; set; }
     public string? EmptyHint { get; set; }
 
+    /// <summary>업데이트로 다시 켜기 직전에 새 할 일 입력칸에 있던 글자. 다시 켜지면 입력칸에 넣고 비운다.</summary>
+    public string? Draft { get; set; }
+
     /// <summary>그림자 여백까지 포함한 창 왼쪽 위의 실제 화면 픽셀 좌표. 저장한 적이 없으면 null.</summary>
     public int? WindowX { get; set; }
     public int? WindowY { get; set; }

@@ -11,12 +11,14 @@ public partial class App : Application
     private SingleInstance? _instance;
     private TrayIcon? _tray;
     private MainWindow? _window;
+    private readonly Updater _updater = new();
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
-        _instance = SingleInstance.TryAcquire();
+        // 업데이트로 다시 켜졌으면 이전 앱이 끝날 때까지 기다린다.
+        _instance = SingleInstance.TryAcquire(TimeSpan.FromSeconds(e.Args.Contains(Updater.RestartArgument) ? 20 : 0));
         if (_instance is null)
         {
             Shutdown();
@@ -36,21 +38,44 @@ public partial class App : Application
             return;
         }
 
-        var settings = new SettingsViewModel(store, new StartupRegistration());
+        var settings = new SettingsViewModel(store, new StartupRegistration(), new UpdateViewModel(_updater));
         var palette = new ColorPalette(store, (TodoColor[])FindResource("DefaultColors"), (System.Windows.Media.Color)FindResource("SurfaceColor"));
         _window = new MainWindow(new MainViewModel(store, new FontCatalog(), settings, palette), store);
         _window.Closed += (_, _) => Shutdown(); // ShutdownMode가 OnExplicitShutdown이라 창이 닫혀도 저절로 끝나지 않는다.
-        _tray = new TrayIcon(open: _window.ShowAndActivate, exit: ExitApp);
+        _tray = new TrayIcon(open: _window.ShowAndActivate, checkUpdate: _window.CheckUpdate, exit: ExitApp);
         store.SaveFailed += ex => _tray?.Notify("저장하지 못했습니다", ex.Message);
         settings.StartupChangeFailed += ex => _tray?.Notify("자동 실행 설정을 바꾸지 못했습니다", ex.Message);
+
+        settings.Update.ReadyToRestart += RestartUpdated;
 
         // 신호는 스레드 풀에서 오므로 UI 스레드로 넘긴다.
         _instance.OnShowRequested(() => Dispatcher.BeginInvoke(_window.ShowAndActivate));
 
         _window.ShowAndActivate();
 
+        _ = _updater.CleanUpAsync(); // 새 앱이 여기까지 켜졌으니 이전 exe는 필요 없다.
+
         if (store.BackupPath is { } backup)
             _tray.Notify("저장 파일이 손상되어 새 목록으로 시작합니다", $"기존 파일은 {Path.GetFileName(backup)}로 남겨 두었습니다.");
+    }
+
+    /// <summary>
+    /// 고치던 것을 저장하고 새 exe로 다시 켠다. 저장은 exe를 바꾸기 전에 한다.
+    /// 바꾼 뒤에 .NET이 아직 읽지 않은 부분을 찾으면 이미 새 파일이 있어서 읽지 못할 수 있다.
+    /// </summary>
+    private void RestartUpdated()
+    {
+        _window!.SaveForRestart();
+        try
+        {
+            _updater.SwapAndStart();
+        }
+        catch
+        {
+            _window.ForgetDraft();
+            throw;
+        }
+        ExitApp();
     }
 
     private void ExitApp()
