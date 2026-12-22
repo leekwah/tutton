@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -25,6 +26,7 @@ public partial class MainWindow : Window
     private readonly StateStore _store;
     private readonly EnterInput _newTodoInput;
     private readonly DispatcherTimer _undoOfferTimer = new() { Interval = UndoOfferTime };
+    private readonly DispatcherTimer _transparencySaveTimer = new() { Interval = TimeSpan.FromSeconds(0.4) };
     private bool _placedByKeyboard;
     private long _bottomRowClickedAt;
     private Point _titlePressedAt;
@@ -58,6 +60,9 @@ public partial class MainWindow : Window
         viewModel.Settings.Update.PropertyChanged += Update_PropertyChanged;
         viewModel.PropertyChanged += ViewModel_PropertyChanged;
         _undoOfferTimer.Tick += UndoOfferTimer_Tick;
+        _transparencySaveTimer.Tick += (_, _) => SaveTransparency();
+        // Slider가 누른 자리로 손잡이를 옮기면서 이벤트를 끝내므로, 끝난 이벤트도 받겠다고 해야(true) 온다.
+        TransparencySlider.AddHandler(PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler(TransparencySlider_Pressed), true);
         if (store.State.Draft is { } draft)
         {
             InputBox.Text = draft;
@@ -97,6 +102,7 @@ public partial class MainWindow : Window
         base.OnClosing(e);
         EndTitleEdit(save: true);
         EndTodoEdit(save: true);
+        SaveTransparency();
         SaveHints(); // Alt+F4나 종료는 포커스를 옮기지 않아 LostFocus 저장이 일어나지 않을 수 있다.
         if (AllowClose)
             return;
@@ -606,6 +612,33 @@ public partial class MainWindow : Window
     {
         LookPanel.UpdateLayout();
         LookPanel.BringIntoView();
+    }
+
+    /// <summary>끄는 동안 창은 바로 바뀌지만, 파일에는 멈추고 나서 한 번만 쓴다.</summary>
+    private void TransparencySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        _transparencySaveTimer.Stop();
+        _transparencySaveTimer.Start();
+    }
+
+    private void SaveTransparency()
+    {
+        if (!_transparencySaveTimer.IsEnabled)
+            return;
+        _transparencySaveTimer.Stop();
+        _viewModel.Settings.SaveTransparency();
+    }
+
+    /// <summary>
+    /// 손잡이가 아닌 곳을 누르면 Slider가 손잡이를 그 자리로 옮기고 끝낸다.
+    /// 이어서 손잡이도 눌린 것으로 해 주어, 놓지 않고 그대로 끌 수 있게 한다.
+    /// </summary>
+    private void TransparencySlider_Pressed(object sender, MouseButtonEventArgs e)
+    {
+        if (!e.Handled || TransparencySlider.Template.FindName("PART_Track", TransparencySlider) is not Track { Thumb: { } thumb })
+            return;
+        TransparencySlider.UpdateLayout(); // 손잡이가 옮겨진 자리에서 끌기를 시작해야 한다.
+        thumb.RaiseEvent(new MouseButtonEventArgs(e.MouseDevice, e.Timestamp, e.ChangedButton) { RoutedEvent = MouseLeftButtonDownEvent });
     }
 
     private void RestoreColorsButton_Click(object sender, RoutedEventArgs e)

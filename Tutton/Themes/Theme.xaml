@@ -70,6 +70,8 @@
     <CornerRadius x:Key="FilterRingRadius">11</CornerRadius>
     <CornerRadius x:Key="PadFocusRadius">14</CornerRadius>
     <CornerRadius x:Key="ScrollRadius">3</CornerRadius>
+    <CornerRadius x:Key="SliderRadius">4</CornerRadius>
+    <CornerRadius x:Key="KnobRadius">11</CornerRadius>
     <Thickness x:Key="EdgeThickness">2</Thickness>
 
     <!-- 그림자. Direction은 0이 오른쪽이고 시계 반대 방향이라 304~309도가 오른쪽 아래다. -->

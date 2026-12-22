@@ -38,6 +38,9 @@ public sealed class AppState
     /// <summary>할 일 색 띠의 굵기(1~3). null이면 보통(2).</summary>
     public int? LineWidth { get; set; }
 
+    /// <summary>창이 비치는 정도(%). 0이면 비치지 않는다.</summary>
+    public double Transparency { get; set; }
+
     /// <summary>할 일에 칠할 수 있는 색. 색 고르는 창에 나오는 순서다. 추가하거나 고치거나 지운 적이 없으면 null이고 기본 색을 쓴다.</summary>
     public List<SavedColor>? Colors { get; set; }
 

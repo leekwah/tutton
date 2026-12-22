@@ -128,329 +128,343 @@
     <Grid x:Name="Card" Margin="20">
         <!-- 완전히 투명한 곳의 마우스는 뒤의 창으로 넘어간다. 카드 바로 바깥도 잡히도록 눈에 띄지 않을 만큼만 칠한다. -->
         <Border x:Name="ResizeGrip" Margin="-6" Background="#01000000" CornerRadius="32" />
-        <Border Background="{StaticResource SurfaceBrush}" CornerRadius="{StaticResource WindowRadius}"
-                Effect="{StaticResource WindowShadow}" />
-        <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource EdgeBrush}"
-                BorderThickness="{StaticResource EdgeThickness}" CornerRadius="{StaticResource WindowRadius}">
-            <DockPanel x:Name="Page" RenderOptions.ClearTypeHint="Enabled">
+        <!--
+            투명도가 걸리는 곳. Opacity는 안에 있는 것을 모두 그린 다음 한꺼번에 비치게 한다.
+            위의 ResizeGrip은 더 옅어지면 마우스를 못 받고, 아래의 묻는 창은 안 보이면 안 되므로 밖에 둔다.
+        -->
+        <Grid x:Name="Fade" Opacity="{Binding Settings.WindowOpacity}">
+            <Border Background="{StaticResource SurfaceBrush}" CornerRadius="{StaticResource WindowRadius}"
+                    Effect="{StaticResource WindowShadow}" />
+            <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource EdgeBrush}"
+                    BorderThickness="{StaticResource EdgeThickness}" CornerRadius="{StaticResource WindowRadius}">
+                <DockPanel x:Name="Page" RenderOptions.ClearTypeHint="Enabled">
 
-                <!-- Background가 있어야 빈 곳에서도 마우스를 받아 창을 끌 수 있다. -->
-                <DockPanel x:Name="TitleBar" DockPanel.Dock="Top" Background="Transparent" LastChildFill="True"
-                           MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,13,14,6">
-                        <!-- 눌린 동안 할 일 대신 설정 화면이 보인다. 화면 전환은 아래 TodoPage와 SettingsPage가 이 버튼을 보고 한다. -->
-                        <ToggleButton x:Name="SettingsButton" Style="{StaticResource RoundButton}" ToolTip="설정"
-                                      AutomationProperties.Name="설정" Unchecked="SettingsButton_Unchecked">
-                            <Path Style="{StaticResource IconPath}" StrokeThickness="1.5"
-                                  Data="M5,2.3 L5.2,0.2 L7.8,0.2 L8,2.3 L9.4,3.1 L11.3,2.3 L12.6,4.5 L10.9,5.7 L10.9,7.3 L12.6,8.5 L11.3,10.7 L9.4,9.9 L8,10.7 L7.8,12.8 L5.2,12.8 L5,10.7 L3.6,9.9 L1.7,10.7 L0.4,8.5 L2.1,7.3 L2.1,5.7 L0.4,4.5 L1.7,2.3 L3.6,3.1 Z M8.2,6.5 A1.7,1.7 0 1 1 4.8,6.5 A1.7,1.7 0 1 1 8.2,6.5" />
-                        </ToggleButton>
-                        <ToggleButton x:Name="PinButton" Style="{StaticResource RoundButton}" ToolTip="항상 위"
-                                      AutomationProperties.Name="항상 위" IsChecked="{Binding IsPinned}">
-                            <Path Data="M1.5,0 H6.5 M2.3,0 V4.4 L0,7.4 H8 L5.7,4.4 V0 M4,7.6 V12.4">
-                                <Path.Style>
-                                    <Style TargetType="Path" BasedOn="{StaticResource IconPath}">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsPinned}" Value="True">
-                                                <Setter Property="Fill" Value="{StaticResource AccentBrush}" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Path.Style>
-                            </Path>
-                        </ToggleButton>
-                        <Button Style="{StaticResource RoundButton}" ToolTip="닫기" AutomationProperties.Name="닫기"
-                                Click="CloseButton_Click">
-                            <Path Style="{StaticResource IconPath}" Data="M0,0 L8,8 M8,0 L0,8" />
-                        </Button>
-                    </StackPanel>
-                    <Grid Margin="20,13,10,6">
-                        <!-- 왼쪽 정렬이라 글자 위만 클릭 대상이고, 오른쪽 빈 곳은 끌기 전용으로 남는다. -->
-                        <TextBlock x:Name="TitleText" Text="{Binding Title}" FontSize="21" Cursor="IBeam"
-                                   MouseLeftButtonDown="TitleText_MouseLeftButtonDown" MouseMove="TitleText_MouseMove"
-                                   MouseLeftButtonUp="TitleText_MouseLeftButtonUp"
-                                   HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                        <!-- 왼쪽 -2는 TextBox가 글자 앞에 두는 여백만큼이다. -->
-                        <TextBox x:Name="TitleBox" Style="{StaticResource TitleBox}" FontSize="21" Margin="-2,0,0,0"
-                                 VerticalAlignment="Center" MaxLength="40" Visibility="Collapsed"
-                                 AutomationProperties.Name="제목" PreviewKeyDown="TitleBox_PreviewKeyDown"
-                                 LostFocus="TitleBox_LostFocus" />
-                    </Grid>
-                </DockPanel>
-
-                <Grid>
-                    <DockPanel x:Name="TodoPage">
-                        <DockPanel.Style>
-                            <Style TargetType="DockPanel">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsChecked, ElementName=SettingsButton}" Value="True">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </DockPanel.Style>
-                        <DockPanel DockPanel.Dock="Top" Margin="14,7,14,6">
-                            <!-- 색이 있는 할 일이 있을 때만 나온다. 누르면 아래에 색 줄이 펼쳐지고, 다시 누르면 접히면서 전체가 보인다. -->
-                            <ToggleButton x:Name="FilterButton" DockPanel.Dock="Right" ToolTip="색깔별로 모아 보기"
-                                          AutomationProperties.Name="색깔별로 모아 보기" IsChecked="{Binding IsFilterOpen}">
-                                <ToggleButton.Style>
-                                    <Style TargetType="ToggleButton" BasedOn="{StaticResource RoundButton}">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding HasFilters}" Value="False">
-                                                <Setter Property="Visibility" Value="Collapsed" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </ToggleButton.Style>
-                                <Path Style="{StaticResource IconPath}" Margin="0,1,0,0" Data="M0,0 H12 L7.5,5.4 V11 L4.5,9.2 V5.4 Z" />
+                    <!-- Background가 있어야 빈 곳에서도 마우스를 받아 창을 끌 수 있다. -->
+                    <DockPanel x:Name="TitleBar" DockPanel.Dock="Top" Background="Transparent" LastChildFill="True"
+                               MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,13,14,6">
+                            <!-- 눌린 동안 할 일 대신 설정 화면이 보인다. 화면 전환은 아래 TodoPage와 SettingsPage가 이 버튼을 보고 한다. -->
+                            <ToggleButton x:Name="SettingsButton" Style="{StaticResource RoundButton}" ToolTip="설정"
+                                          AutomationProperties.Name="설정" Unchecked="SettingsButton_Unchecked">
+                                <Path Style="{StaticResource IconPath}" StrokeThickness="1.5"
+                                      Data="M5,2.3 L5.2,0.2 L7.8,0.2 L8,2.3 L9.4,3.1 L11.3,2.3 L12.6,4.5 L10.9,5.7 L10.9,7.3 L12.6,8.5 L11.3,10.7 L9.4,9.9 L8,10.7 L7.8,12.8 L5.2,12.8 L5,10.7 L3.6,9.9 L1.7,10.7 L0.4,8.5 L2.1,7.3 L2.1,5.7 L0.4,4.5 L1.7,2.3 L3.6,3.1 Z M8.2,6.5 A1.7,1.7 0 1 1 4.8,6.5 A1.7,1.7 0 1 1 8.2,6.5" />
                             </ToggleButton>
-                            <Grid>
-                                <TextBox x:Name="InputBox" Style="{StaticResource InputBox}" AutomationProperties.Name="새 할 일"
-                                         PreviewKeyDown="InputBox_PreviewKeyDown" TextChanged="InputBox_TextChanged" />
-                                <TextBlock x:Name="Placeholder" Text="{Binding Settings.InputHint}" Margin="18,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
-                                           IsHitTestVisible="False" Foreground="{StaticResource PlaceholderBrush}" />
-                            </Grid>
-                        </DockPanel>
+                            <ToggleButton x:Name="PinButton" Style="{StaticResource RoundButton}" ToolTip="항상 위"
+                                          AutomationProperties.Name="항상 위" IsChecked="{Binding IsPinned}">
+                                <Path Data="M1.5,0 H6.5 M2.3,0 V4.4 L0,7.4 H8 L5.7,4.4 V0 M4,7.6 V12.4">
+                                    <Path.Style>
+                                        <Style TargetType="Path" BasedOn="{StaticResource IconPath}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                                                    <Setter Property="Fill" Value="{StaticResource AccentBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Path.Style>
+                                </Path>
+                            </ToggleButton>
+                            <Button Style="{StaticResource RoundButton}" ToolTip="닫기" AutomationProperties.Name="닫기"
+                                    Click="CloseButton_Click">
+                                <Path Style="{StaticResource IconPath}" Data="M0,0 L8,8 M8,0 L0,8" />
+                            </Button>
+                        </StackPanel>
+                        <Grid Margin="20,13,10,6">
+                            <!-- 왼쪽 정렬이라 글자 위만 클릭 대상이고, 오른쪽 빈 곳은 끌기 전용으로 남는다. -->
+                            <TextBlock x:Name="TitleText" Text="{Binding Title}" FontSize="21" Cursor="IBeam"
+                                       MouseLeftButtonDown="TitleText_MouseLeftButtonDown" MouseMove="TitleText_MouseMove"
+                                       MouseLeftButtonUp="TitleText_MouseLeftButtonUp"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            <!-- 왼쪽 -2는 TextBox가 글자 앞에 두는 여백만큼이다. -->
+                            <TextBox x:Name="TitleBox" Style="{StaticResource TitleBox}" FontSize="21" Margin="-2,0,0,0"
+                                     VerticalAlignment="Center" MaxLength="40" Visibility="Collapsed"
+                                     AutomationProperties.Name="제목" PreviewKeyDown="TitleBox_PreviewKeyDown"
+                                     LostFocus="TitleBox_LostFocus" />
+                        </Grid>
+                    </DockPanel>
 
-                        <!-- 지금 쓰는 색들. 하나를 고르면 그 색의 할 일만 목록에 남는다. -->
-                        <ListBox x:Name="FilterList" DockPanel.Dock="Top" Margin="16,1,14,3" ItemContainerStyle="{StaticResource FilterItem}"
-                                 AutomationProperties.Name="색깔별로 모아 보기" PreviewKeyDown="FilterList_PreviewKeyDown"
-                                 ItemsSource="{Binding Filters}" SelectedItem="{Binding SelectedFilter}">
-                            <ListBox.Style>
-                                <Style TargetType="ListBox" BasedOn="{StaticResource PlainList}">
+                    <Grid>
+                        <DockPanel x:Name="TodoPage">
+                            <DockPanel.Style>
+                                <Style TargetType="DockPanel">
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsFilterOpen}" Value="False">
+                                        <DataTrigger Binding="{Binding IsChecked, ElementName=SettingsButton}" Value="True">
                                             <Setter Property="Visibility" Value="Collapsed" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
-                            </ListBox.Style>
-                            <ListBox.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <WrapPanel />
-                                </ItemsPanelTemplate>
-                            </ListBox.ItemsPanel>
-                        </ListBox>
+                            </DockPanel.Style>
+                            <DockPanel DockPanel.Dock="Top" Margin="14,7,14,6">
+                                <!-- 색이 있는 할 일이 있을 때만 나온다. 누르면 아래에 색 줄이 펼쳐지고, 다시 누르면 접히면서 전체가 보인다. -->
+                                <ToggleButton x:Name="FilterButton" DockPanel.Dock="Right" ToolTip="색깔별로 모아 보기"
+                                              AutomationProperties.Name="색깔별로 모아 보기" IsChecked="{Binding IsFilterOpen}">
+                                    <ToggleButton.Style>
+                                        <Style TargetType="ToggleButton" BasedOn="{StaticResource RoundButton}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasFilters}" Value="False">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ToggleButton.Style>
+                                    <Path Style="{StaticResource IconPath}" Margin="0,1,0,0" Data="M0,0 H12 L7.5,5.4 V11 L4.5,9.2 V5.4 Z" />
+                                </ToggleButton>
+                                <Grid>
+                                    <TextBox x:Name="InputBox" Style="{StaticResource InputBox}" AutomationProperties.Name="새 할 일"
+                                             PreviewKeyDown="InputBox_PreviewKeyDown" TextChanged="InputBox_TextChanged" />
+                                    <TextBlock x:Name="Placeholder" Text="{Binding Settings.InputHint}" Margin="18,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                               IsHitTestVisible="False" Foreground="{StaticResource PlaceholderBrush}" />
+                                </Grid>
+                            </DockPanel>
 
-                        <!--
-                            목록 아래의 버튼들. "완료한 일 지우기"는 완료한 일이 있을 때, "삭제 취소"는 무언가를 지운 직후에만 나온다.
-                            자리가 모자라면 "완료한 일 지우기"의 글자가 줄도록 "삭제 취소"를 먼저 놓고, Tab 순서는 보이는 대로 맞춘다.
-                        -->
-                        <DockPanel x:Name="BottomRow" DockPanel.Dock="Bottom" HorizontalAlignment="Center" Margin="6,0"
-                                   KeyboardNavigation.TabNavigation="Local" PreviewKeyDown="BottomRow_PreviewKeyDown"
-                                   PreviewMouseLeftButtonDown="BottomRow_PreviewMouseLeftButtonDown">
-                            <Button x:Name="UndoButton" DockPanel.Dock="Right" Margin="0,0,0,10" TabIndex="1"
-                                    Content="삭제 취소" ToolTip="Ctrl+Z를 눌러도 돼요" Click="UndoButton_Click">
-                                <Button.Style>
-                                    <Style TargetType="Button" BasedOn="{StaticResource QuietButton}">
+                            <!-- 지금 쓰는 색들. 하나를 고르면 그 색의 할 일만 목록에 남는다. -->
+                            <ListBox x:Name="FilterList" DockPanel.Dock="Top" Margin="16,1,14,3" ItemContainerStyle="{StaticResource FilterItem}"
+                                     AutomationProperties.Name="색깔별로 모아 보기" PreviewKeyDown="FilterList_PreviewKeyDown"
+                                     ItemsSource="{Binding Filters}" SelectedItem="{Binding SelectedFilter}">
+                                <ListBox.Style>
+                                    <Style TargetType="ListBox" BasedOn="{StaticResource PlainList}">
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding UndoOffers}" Value="0">
+                                            <DataTrigger Binding="{Binding IsFilterOpen}" Value="False">
                                                 <Setter Property="Visibility" Value="Collapsed" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
-                                </Button.Style>
-                            </Button>
-                            <Button x:Name="DeleteDoneButton" Margin="0,0,0,10" TabIndex="0"
-                                    ToolTip="지운 뒤에 되돌릴 수 있어요" Click="DeleteDoneButton_Click">
-                                <Button.Style>
-                                    <Style TargetType="Button" BasedOn="{StaticResource QuietButton}">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding DoneCount}" Value="0">
-                                                <Setter Property="Visibility" Value="Collapsed" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Button.Style>
-                                <TextBlock Text="{Binding DoneCount, StringFormat=완료한 일 {0}개 지우기}" TextTrimming="CharacterEllipsis" />
-                            </Button>
+                                </ListBox.Style>
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+                            </ListBox>
+
+                            <!--
+                                목록 아래의 버튼들. "완료한 일 지우기"는 완료한 일이 있을 때, "삭제 취소"는 무언가를 지운 직후에만 나온다.
+                                자리가 모자라면 "완료한 일 지우기"의 글자가 줄도록 "삭제 취소"를 먼저 놓고, Tab 순서는 보이는 대로 맞춘다.
+                            -->
+                            <DockPanel x:Name="BottomRow" DockPanel.Dock="Bottom" HorizontalAlignment="Center" Margin="6,0"
+                                       KeyboardNavigation.TabNavigation="Local" PreviewKeyDown="BottomRow_PreviewKeyDown"
+                                       PreviewMouseLeftButtonDown="BottomRow_PreviewMouseLeftButtonDown">
+                                <Button x:Name="UndoButton" DockPanel.Dock="Right" Margin="0,0,0,10" TabIndex="1"
+                                        Content="삭제 취소" ToolTip="Ctrl+Z를 눌러도 돼요" Click="UndoButton_Click">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource QuietButton}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding UndoOffers}" Value="0">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                                <Button x:Name="DeleteDoneButton" Margin="0,0,0,10" TabIndex="0"
+                                        ToolTip="지운 뒤에 되돌릴 수 있어요" Click="DeleteDoneButton_Click">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource QuietButton}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding DoneCount}" Value="0">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                    <TextBlock Text="{Binding DoneCount, StringFormat=완료한 일 {0}개 지우기}" TextTrimming="CharacterEllipsis" />
+                                </Button>
+                            </DockPanel>
+
+                            <Grid Margin="0,0,0,4">
+                                <ScrollViewer x:Name="ListScroll" Style="{StaticResource ThinScrollViewer}">
+                                    <ItemsControl x:Name="TodoItems" ItemsSource="{Binding VisibleItems}" ItemTemplate="{StaticResource TodoItemTemplate}"
+                                                  Margin="14,7,14,6" Focusable="False"
+                                                  PreviewKeyDown="TodoItems_PreviewKeyDown" ButtonBase.Click="TodoItems_Click"
+                                                  MouseLeftButtonDown="TodoItems_MouseLeftButtonDown"
+                                                  MouseRightButtonUp="TodoItems_MouseRightButtonUp" />
+                                </ScrollViewer>
+                                <TextBlock Text="{Binding Settings.EmptyHint}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="20,0,20,24" TextWrapping="Wrap" TextAlignment="Center"
+                                           IsHitTestVisible="False" Foreground="{StaticResource DoneTextBrush}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Items.Count}" Value="0">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
                         </DockPanel>
 
-                        <Grid Margin="0,0,0,4">
-                            <ScrollViewer x:Name="ListScroll" Style="{StaticResource ThinScrollViewer}">
-                                <ItemsControl x:Name="TodoItems" ItemsSource="{Binding VisibleItems}" ItemTemplate="{StaticResource TodoItemTemplate}"
-                                              Margin="14,7,14,6" Focusable="False"
-                                              PreviewKeyDown="TodoItems_PreviewKeyDown" ButtonBase.Click="TodoItems_Click"
-                                              MouseLeftButtonDown="TodoItems_MouseLeftButtonDown"
-                                              MouseRightButtonUp="TodoItems_MouseRightButtonUp" />
-                            </ScrollViewer>
-                            <TextBlock Text="{Binding Settings.EmptyHint}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="20,0,20,24" TextWrapping="Wrap" TextAlignment="Center"
-                                       IsHitTestVisible="False" Foreground="{StaticResource DoneTextBrush}">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Items.Count}" Value="0">
-                                                <Setter Property="Visibility" Value="Visible" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                        </Grid>
-                    </DockPanel>
-
-                    <DockPanel x:Name="SettingsPage">
-                        <DockPanel.Style>
-                            <Style TargetType="DockPanel">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsChecked, ElementName=SettingsButton}" Value="True">
-                                        <Setter Property="Visibility" Value="Visible" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </DockPanel.Style>
-                        <TextBlock DockPanel.Dock="Top" Text="설정" Margin="20,7,20,2" />
-                        <ScrollViewer Style="{StaticResource ThinScrollViewer}" Margin="0,0,0,4">
-                            <StackPanel Margin="14,5,14,2">
-                                <ToggleButton x:Name="GeneralButton" Style="{StaticResource SettingExpander}" Checked="GeneralButton_Checked">
-                                    <TextBlock Text="일반" />
-                                </ToggleButton>
-                                <!-- 안의 줄도 바깥 줄과 같은 모양이라, 묶여 있는 것이 보이게 조금 들여 놓는다. -->
-                                <StackPanel x:Name="GeneralPanel" Margin="12,0,0,4">
-                                    <StackPanel.Style>
-                                        <Style TargetType="StackPanel">
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsChecked, ElementName=GeneralButton}" Value="True">
-                                                    <Setter Property="Visibility" Value="Visible" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </StackPanel.Style>
-                                    <CheckBox Style="{StaticResource SettingCheckBox}" Margin="0,10,0,0" IsChecked="{Binding Settings.RunsAtStartup}">
-                                        <TextBlock Text="Windows 시작 시 자동 실행" TextWrapping="Wrap" />
-                                    </CheckBox>
-                                    <CheckBox Style="{StaticResource SettingCheckBox}" Margin="0,10,0,0" IsChecked="{Binding Settings.ClosesToTray}">
-                                        <TextBlock Text="X를 눌러도 트레이에 남기기" TextWrapping="Wrap" />
-                                    </CheckBox>
-                                    <CheckBox Style="{StaticResource SettingCheckBox}" Margin="0,10,0,0" IsChecked="{Binding Settings.ShowsInTaskbar}">
-                                        <TextBlock Text="작업표시줄에 아이콘 보이기" TextWrapping="Wrap" />
-                                    </CheckBox>
-                                    <StackPanel x:Name="UpdatePanel" DataContext="{Binding Settings.Update}">
-                                        <Button x:Name="UpdateButton" Style="{StaticResource ChoiceButton}" Margin="0,10,0,0"
-                                                HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding ActionText}"
-                                                AutomationProperties.HelpText="{Binding Status}" Click="UpdateButton_Click"
-                                                PreviewKeyDown="UpdateButton_PreviewKeyDown">
-                                            <DockPanel>
-                                                <TextBlock Text="{Binding ActionText}" />
-                                                <TextBlock Text="{Binding VersionText}" Margin="12,0,0,0" TextAlignment="Right"
-                                                           TextTrimming="CharacterEllipsis" Foreground="{StaticResource DoneTextBrush}" />
-                                            </DockPanel>
-                                        </Button>
-                                        <TextBlock Text="{Binding Status}" Margin="6,8,6,0" TextWrapping="Wrap">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <Setter Property="Foreground" Value="{StaticResource DoneTextBrush}" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding Status}" Value="">
-                                                            <Setter Property="Visibility" Value="Collapsed" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
-                                        <Button Content="취소" Click="CancelUpdateButton_Click">
-                                            <Button.Style>
-                                                <Style TargetType="Button" BasedOn="{StaticResource QuietButton}">
-                                                    <Setter Property="Visibility" Value="Collapsed" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding Step}" Value="Downloading">
-                                                            <Setter Property="Visibility" Value="Visible" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Button.Style>
-                                        </Button>
-                                    </StackPanel>
-                                </StackPanel>
-                                <ToggleButton x:Name="LookButton" Style="{StaticResource SettingExpander}" Margin="0,10,0,0"
-                                              Checked="LookButton_Checked">
-                                    <TextBlock Text="모양" />
-                                </ToggleButton>
-                                <StackPanel x:Name="LookPanel" Margin="12,0,0,4">
-                                    <StackPanel.Style>
-                                        <Style TargetType="StackPanel">
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsChecked, ElementName=LookButton}" Value="True">
-                                                    <Setter Property="Visibility" Value="Visible" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </StackPanel.Style>
-                                    <ToggleButton x:Name="FontButton" Margin="0,10,0,0" AutomationProperties.Name="글꼴"
-                                                  IsChecked="{Binding IsOpen, ElementName=FontPopup}">
-                                        <ToggleButton.Style>
-                                            <Style TargetType="ToggleButton" BasedOn="{StaticResource SettingExpander}">
-                                                <Style.Triggers>
-                                                    <!-- 열린 상태에서 버튼을 누르면 "바깥 클릭으로 닫힘" 직후 다시 열리는 것을 막는다. -->
-                                                    <DataTrigger Binding="{Binding IsOpen, ElementName=FontPopup}" Value="True">
-                                                        <Setter Property="IsHitTestVisible" Value="False" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </ToggleButton.Style>
-                                        <DockPanel>
-                                            <TextBlock Text="글꼴" />
-                                            <TextBlock Text="{Binding SelectedFont.Name}" Margin="12,0,0,0" TextAlignment="Right"
-                                                       TextTrimming="CharacterEllipsis" Foreground="{StaticResource DoneTextBrush}" />
-                                        </DockPanel>
+                        <DockPanel x:Name="SettingsPage">
+                            <DockPanel.Style>
+                                <Style TargetType="DockPanel">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsChecked, ElementName=SettingsButton}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DockPanel.Style>
+                            <TextBlock DockPanel.Dock="Top" Text="설정" Margin="20,7,20,2" />
+                            <ScrollViewer Style="{StaticResource ThinScrollViewer}" Margin="0,0,0,4">
+                                <StackPanel Margin="14,5,14,2">
+                                    <ToggleButton x:Name="GeneralButton" Style="{StaticResource SettingExpander}" Checked="GeneralButton_Checked">
+                                        <TextBlock Text="일반" />
                                     </ToggleButton>
-                                    <TextBlock Text="선 굵기" Margin="6,7,6,3" Foreground="{StaticResource DoneTextBrush}" />
-                                    <ListBox x:Name="LineWidthList" Style="{StaticResource PlainList}" ItemContainerStyle="{StaticResource LineWidthItem}"
-                                             Margin="-4,0,-4,4" AutomationProperties.Name="선 굵기"
-                                             ItemsSource="{Binding Settings.LineWidths}" SelectedItem="{Binding Settings.LineWidth}">
-                                        <ListBox.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <UniformGrid Rows="1" />
-                                            </ItemsPanelTemplate>
-                                        </ListBox.ItemsPanel>
-                                    </ListBox>
-                                    <!-- 기본 색을 고치거나 지웠을 때만 나온다. -->
-                                    <Button x:Name="RestoreColorsButton" Margin="0,6,0,0" Click="RestoreColorsButton_Click"
-                                            ToolTip="직접 추가한 색은 그대로 있어요">
-                                        <Button.Style>
-                                            <Style TargetType="Button" BasedOn="{StaticResource QuietButton}">
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding Palette.CanRestoreDefaults}" Value="False">
-                                                        <Setter Property="Visibility" Value="Collapsed" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Button.Style>
-                                        <TextBlock Text="기본 색 되돌리기" TextTrimming="CharacterEllipsis" />
-                                    </Button>
-                                    <ToggleButton x:Name="HintsButton" Style="{StaticResource SettingExpander}" Margin="0,10,0,0"
-                                                  Checked="HintsButton_Checked">
-                                        <TextBlock Text="문구 설정" />
-                                    </ToggleButton>
-                                    <StackPanel x:Name="HintsPanel" Margin="12,0,0,4">
+                                    <!-- 안의 줄도 바깥 줄과 같은 모양이라, 묶여 있는 것이 보이게 조금 들여 놓는다. -->
+                                    <StackPanel x:Name="GeneralPanel" Margin="12,0,0,4">
                                         <StackPanel.Style>
                                             <Style TargetType="StackPanel">
                                                 <Setter Property="Visibility" Value="Collapsed" />
                                                 <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsChecked, ElementName=HintsButton}" Value="True">
+                                                    <DataTrigger Binding="{Binding IsChecked, ElementName=GeneralButton}" Value="True">
                                                         <Setter Property="Visibility" Value="Visible" />
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
                                         </StackPanel.Style>
-                                        <TextBlock Text="입력칸 문구" Margin="6,7,6,3" Foreground="{StaticResource DoneTextBrush}" />
-                                        <!-- 글자마다 저장하지 않고, Enter를 누르거나 칸을 벗어날 때 저장한다(TextBox.Text의 기본 동작이 LostFocus). -->
-                                        <TextBox x:Name="InputHintBox" Style="{StaticResource InputBox}" MaxLength="40"
-                                                 AutomationProperties.Name="입력칸 문구" Text="{Binding Settings.InputHint}" />
-                                        <TextBlock Text="할 일이 없을 때 문구" Margin="6,7,6,3" Foreground="{StaticResource DoneTextBrush}" />
-                                        <TextBox x:Name="EmptyHintBox" Style="{StaticResource InputBox}" MaxLength="40"
-                                                 AutomationProperties.Name="할 일이 없을 때 문구" Text="{Binding Settings.EmptyHint}" />
+                                        <CheckBox Style="{StaticResource SettingCheckBox}" Margin="0,10,0,0" IsChecked="{Binding Settings.RunsAtStartup}">
+                                            <TextBlock Text="Windows 시작 시 자동 실행" TextWrapping="Wrap" />
+                                        </CheckBox>
+                                        <CheckBox Style="{StaticResource SettingCheckBox}" Margin="0,10,0,0" IsChecked="{Binding Settings.ClosesToTray}">
+                                            <TextBlock Text="X를 눌러도 트레이에 남기기" TextWrapping="Wrap" />
+                                        </CheckBox>
+                                        <CheckBox Style="{StaticResource SettingCheckBox}" Margin="0,10,0,0" IsChecked="{Binding Settings.ShowsInTaskbar}">
+                                            <TextBlock Text="작업표시줄에 아이콘 보이기" TextWrapping="Wrap" />
+                                        </CheckBox>
+                                        <StackPanel x:Name="UpdatePanel" DataContext="{Binding Settings.Update}">
+                                            <Button x:Name="UpdateButton" Style="{StaticResource ChoiceButton}" Margin="0,10,0,0"
+                                                    HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding ActionText}"
+                                                    AutomationProperties.HelpText="{Binding Status}" Click="UpdateButton_Click"
+                                                    PreviewKeyDown="UpdateButton_PreviewKeyDown">
+                                                <DockPanel>
+                                                    <TextBlock Text="{Binding ActionText}" />
+                                                    <TextBlock Text="{Binding VersionText}" Margin="12,0,0,0" TextAlignment="Right"
+                                                               TextTrimming="CharacterEllipsis" Foreground="{StaticResource DoneTextBrush}" />
+                                                </DockPanel>
+                                            </Button>
+                                            <TextBlock Text="{Binding Status}" Margin="6,8,6,0" TextWrapping="Wrap">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{StaticResource DoneTextBrush}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Status}" Value="">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <Button Content="취소" Click="CancelUpdateButton_Click">
+                                                <Button.Style>
+                                                    <Style TargetType="Button" BasedOn="{StaticResource QuietButton}">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Step}" Value="Downloading">
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <ToggleButton x:Name="LookButton" Style="{StaticResource SettingExpander}" Margin="0,10,0,0"
+                                                  Checked="LookButton_Checked">
+                                        <TextBlock Text="모양" />
+                                    </ToggleButton>
+                                    <StackPanel x:Name="LookPanel" Margin="12,0,0,4">
+                                        <StackPanel.Style>
+                                            <Style TargetType="StackPanel">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsChecked, ElementName=LookButton}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
+                                        <ToggleButton x:Name="FontButton" Margin="0,10,0,0" AutomationProperties.Name="글꼴"
+                                                      IsChecked="{Binding IsOpen, ElementName=FontPopup}">
+                                            <ToggleButton.Style>
+                                                <Style TargetType="ToggleButton" BasedOn="{StaticResource SettingExpander}">
+                                                    <Style.Triggers>
+                                                        <!-- 열린 상태에서 버튼을 누르면 "바깥 클릭으로 닫힘" 직후 다시 열리는 것을 막는다. -->
+                                                        <DataTrigger Binding="{Binding IsOpen, ElementName=FontPopup}" Value="True">
+                                                            <Setter Property="IsHitTestVisible" Value="False" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </ToggleButton.Style>
+                                            <DockPanel>
+                                                <TextBlock Text="글꼴" />
+                                                <TextBlock Text="{Binding SelectedFont.Name}" Margin="12,0,0,0" TextAlignment="Right"
+                                                           TextTrimming="CharacterEllipsis" Foreground="{StaticResource DoneTextBrush}" />
+                                            </DockPanel>
+                                        </ToggleButton>
+                                        <TextBlock Text="선 굵기" Margin="6,7,6,3" Foreground="{StaticResource DoneTextBrush}" />
+                                        <ListBox x:Name="LineWidthList" Style="{StaticResource PlainList}" ItemContainerStyle="{StaticResource LineWidthItem}"
+                                                 Margin="-4,0,-4,4" AutomationProperties.Name="선 굵기"
+                                                 ItemsSource="{Binding Settings.LineWidths}" SelectedItem="{Binding Settings.LineWidth}">
+                                            <ListBox.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <UniformGrid Rows="1" />
+                                                </ItemsPanelTemplate>
+                                            </ListBox.ItemsPanel>
+                                        </ListBox>
+                                        <!-- 기본 색을 고치거나 지웠을 때만 나온다. -->
+                                        <Button x:Name="RestoreColorsButton" Margin="0,6,0,0" Click="RestoreColorsButton_Click"
+                                                ToolTip="직접 추가한 색은 그대로 있어요">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource QuietButton}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Palette.CanRestoreDefaults}" Value="False">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                            <TextBlock Text="기본 색 되돌리기" TextTrimming="CharacterEllipsis" />
+                                        </Button>
+                                        <DockPanel Margin="6,7,6,3">
+                                            <TextBlock Text="투명도" Foreground="{StaticResource DoneTextBrush}" />
+                                            <TextBlock Text="{Binding Settings.Transparency, StringFormat={}{0:0}%}" TextAlignment="Right"
+                                                       Foreground="{StaticResource DoneTextBrush}" />
+                                        </DockPanel>
+                                        <Slider x:Name="TransparencySlider" Style="{StaticResource SettingSlider}" AutomationProperties.Name="투명도"
+                                                Maximum="{Binding Settings.MaxTransparency, Mode=OneTime}" Value="{Binding Settings.Transparency}"
+                                                SmallChange="1" LargeChange="10" ValueChanged="TransparencySlider_ValueChanged" />
+                                        <ToggleButton x:Name="HintsButton" Style="{StaticResource SettingExpander}" Margin="0,10,0,0"
+                                                      Checked="HintsButton_Checked">
+                                            <TextBlock Text="문구 설정" />
+                                        </ToggleButton>
+                                        <StackPanel x:Name="HintsPanel" Margin="12,0,0,4">
+                                            <StackPanel.Style>
+                                                <Style TargetType="StackPanel">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsChecked, ElementName=HintsButton}" Value="True">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </StackPanel.Style>
+                                            <TextBlock Text="입력칸 문구" Margin="6,7,6,3" Foreground="{StaticResource DoneTextBrush}" />
+                                            <!-- 글자마다 저장하지 않고, Enter를 누르거나 칸을 벗어날 때 저장한다(TextBox.Text의 기본 동작이 LostFocus). -->
+                                            <TextBox x:Name="InputHintBox" Style="{StaticResource InputBox}" MaxLength="40"
+                                                     AutomationProperties.Name="입력칸 문구" Text="{Binding Settings.InputHint}" />
+                                            <TextBlock Text="할 일이 없을 때 문구" Margin="6,7,6,3" Foreground="{StaticResource DoneTextBrush}" />
+                                            <TextBox x:Name="EmptyHintBox" Style="{StaticResource InputBox}" MaxLength="40"
+                                                     AutomationProperties.Name="할 일이 없을 때 문구" Text="{Binding Settings.EmptyHint}" />
+                                        </StackPanel>
                                     </StackPanel>
                                 </StackPanel>
-                            </StackPanel>
-                        </ScrollViewer>
-                    </DockPanel>
-                </Grid>
-            </DockPanel>
-        </Border>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Grid>
+                </DockPanel>
+            </Border>
+        </Grid>
 
         <!-- X를 처음 눌렀을 때 한 번만 묻는다. 떠 있는 동안 뒤의 Page는 꺼 두어 Tab이 이 안에서만 돈다. -->
         <Grid x:Name="ClosePrompt" Visibility="Collapsed" RenderOptions.ClearTypeHint="Enabled">

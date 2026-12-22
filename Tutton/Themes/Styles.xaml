@@ -483,6 +483,67 @@
         </Setter>
     </Style>
 
+    <!-- 슬라이더에서 손잡이의 왼쪽과 오른쪽. 누르면 그쪽으로 움직인다. 왼쪽은 Background로 채워진 만큼을 보여 준다. -->
+    <Style x:Key="SliderSide" TargetType="RepeatButton">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RepeatButton">
+                    <Grid Background="Transparent">
+                        <!-- 손잡이 가운데(반지름 11)까지 이어지게 한다. -->
+                        <Border Height="8" Margin="0,0,-11,0" Background="{TemplateBinding Background}" CornerRadius="{StaticResource SliderRadius}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--
+        설정 화면의 슬라이더 한 줄. 파인 홈에 둥근 손잡이가 놓여 있다.
+        이름이 PART_Track인 Track을 두면 값에 맞춰 손잡이를 놓고 끄는 일은 Slider가 한다.
+    -->
+    <Style x:Key="SettingSlider" TargetType="Slider">
+        <Setter Property="IsMoveToPointEnabled" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource ItemFocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Slider">
+                    <Grid Height="42">
+                        <Border Style="{StaticResource RaisedShadowLayer}" />
+                        <Border Style="{StaticResource RaisedSurface}" />
+                        <c:InsetSurface Style="{StaticResource InsetBase}" Height="8" Margin="16,0" CornerRadius="{StaticResource SliderRadius}" />
+                        <Track x:Name="PART_Track" Margin="16,0">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Style="{StaticResource SliderSide}" Background="{StaticResource ScrollThumbHoverBrush}"
+                                              Command="Slider.DecreaseLarge" />
+                            </Track.DecreaseRepeatButton>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Style="{StaticResource SliderSide}" Command="Slider.IncreaseLarge" />
+                            </Track.IncreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb Width="22" Height="22">
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Border x:Name="Knob" Background="{StaticResource ButtonBrush}" CornerRadius="{StaticResource KnobRadius}"
+                                                    Effect="{StaticResource RaisedShadow}" />
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Knob" Property="Background" Value="{StaticResource ButtonHoverBrush}" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- 색깔별로 모아 보는 줄의 한 칸. 색은 동그라미로, "전체"는 글자로 보인다. 고른 색에는 고리가 생긴다. -->
     <Style x:Key="FilterItem" TargetType="ListBoxItem">
         <Setter Property="MinWidth" Value="26" />
