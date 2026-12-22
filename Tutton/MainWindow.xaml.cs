@@ -18,10 +18,15 @@ public partial class MainWindow : Window
 {
     private const double KeyboardStep = 16;
 
+    /// <summary>지운 뒤에 "삭제 취소"를 보여 주는 시간.</summary>
+    private static readonly TimeSpan UndoOfferTime = TimeSpan.FromSeconds(8);
+
     private readonly MainViewModel _viewModel;
     private readonly StateStore _store;
     private readonly EnterInput _newTodoInput;
+    private readonly DispatcherTimer _undoOfferTimer = new() { Interval = UndoOfferTime };
     private bool _placedByKeyboard;
+    private long _bottomRowClickedAt;
     private Point _titlePressedAt;
     private TodoItemViewModel? _coloringItem;
     private TodoColor? _editingColor;
@@ -51,6 +56,8 @@ public partial class MainWindow : Window
         _ = new EnterInput(InputHintBox, SaveHints);
         _ = new EnterInput(EmptyHintBox, SaveHints);
         viewModel.Settings.Update.PropertyChanged += Update_PropertyChanged;
+        viewModel.PropertyChanged += ViewModel_PropertyChanged;
+        _undoOfferTimer.Tick += UndoOfferTimer_Tick;
         if (store.State.Draft is { } draft)
         {
             InputBox.Text = draft;
@@ -388,17 +395,49 @@ public partial class MainWindow : Window
 
     private void DeleteDoneButton_Click(object sender, RoutedEventArgs e)
     {
+        _bottomRowClickedAt = Environment.TickCount64;
         _viewModel.DeleteDone();
         FocusRowLater(0); // 버튼이 사라지므로 포커스를 옮겨 둔다.
     }
 
-    private void DeleteDoneButton_PreviewKeyDown(object sender, KeyEventArgs e)
+    private void BottomRow_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Up)
-            return;
+        switch (e.Key)
+        {
+            case Key.Up:
+                FocusRow(TodoItems.Items.Count - 1);
+                break;
+            case Key.Left:
+                DeleteDoneButton.Focus(); // 숨어 있으면 포커스가 그대로 남는다.
+                break;
+            case Key.Right:
+                UndoButton.Focus();
+                break;
+            default:
+                return;
+        }
         e.Handled = true;
-        FocusRow(TodoItems.Items.Count - 1);
     }
+
+    /// <summary>목록 아래의 버튼 중 보이는 첫 번째로 간다. 둘 다 숨어 있으면 포커스가 그대로 남는다.</summary>
+    private void FocusBottomRow()
+    {
+        if (!DeleteDoneButton.Focus())
+            UndoButton.Focus();
+    }
+
+    private void UndoButton_Click(object sender, RoutedEventArgs e)
+    {
+        _bottomRowClickedAt = Environment.TickCount64;
+        UndoDelete();
+    }
+
+    /// <summary>
+    /// 버튼을 누르면 옆 버튼이 나오거나 사라지면서 자리가 바뀐다.
+    /// 두 번 눌렀을 때 두 번째가 그 자리에 온 다른 버튼을 누르지 않도록 잠깐은 무시한다.
+    /// </summary>
+    private void BottomRow_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e) =>
+        e.Handled = Environment.TickCount64 - _bottomRowClickedAt < System.Windows.Forms.SystemInformation.DoubleClickTime;
 
     /// <summary>
     /// Ctrl+Z가 할 일을 되살릴 차례인지. 글자를 고치는 중이면 글자 되돌리기에 양보한다.
@@ -412,6 +451,25 @@ public partial class MainWindow : Window
     {
         if (_viewModel.UndoDelete() is { } index)
             FocusRowLater(index);
+        else if (UndoButton.IsKeyboardFocused)
+            InputBox.Focus(); // 버튼이 곧 사라진다.
+    }
+
+    /// <summary>지우거나 되돌릴 때마다 시간을 처음부터 다시 잰다.</summary>
+    private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(MainViewModel.UndoOffers))
+            return;
+        _undoOfferTimer.Stop();
+        if (_viewModel.UndoOffers > 0)
+            _undoOfferTimer.Start();
+    }
+
+    /// <summary>누르려는 참이거나 색 고르는 창에 가려져 있으면 없애지 않고 한 번 더 기다린다.</summary>
+    private void UndoOfferTimer_Tick(object? sender, EventArgs e)
+    {
+        if (!UndoButton.IsMouseOver && !UndoButton.IsKeyboardFocused && !ColorPopup.IsOpen)
+            _viewModel.WithdrawUndoOffers();
     }
 
     /// <summary>입력칸이 기억하는 글자 되돌리기 기록을 비운다.</summary>
@@ -598,7 +656,10 @@ public partial class MainWindow : Window
         if (e.Key != Key.Down)
             return;
         e.Handled = true;
-        FocusRow(0);
+        if (TodoItems.Items.IsEmpty)
+            FocusBottomRow(); // 다 지운 뒤에도 "삭제 취소"로 갈 수 있게 한다.
+        else
+            FocusRow(0);
     }
 
     private void AddTodo()
@@ -718,7 +779,7 @@ public partial class MainWindow : Window
                 if (index + 1 < TodoItems.Items.Count)
                     FocusRow(index + 1);
                 else
-                    DeleteDoneButton.Focus(); // 완료한 일이 없으면 숨어 있어서 포커스가 그대로 남는다.
+                    FocusBottomRow();
                 break;
             case Key.Delete:
                 _viewModel.DeleteCommand.Execute(ItemAt(index));

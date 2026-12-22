@@ -231,21 +231,39 @@
                             </ListBox.ItemsPanel>
                         </ListBox>
 
-                        <!-- 완료한 일이 있을 때만 목록 아래에 나온다. -->
-                        <Button x:Name="DeleteDoneButton" DockPanel.Dock="Bottom" Margin="14,0,14,10"
-                                ToolTip="Ctrl+Z로 되돌릴 수 있어요" Click="DeleteDoneButton_Click"
-                                PreviewKeyDown="DeleteDoneButton_PreviewKeyDown">
-                            <Button.Style>
-                                <Style TargetType="Button" BasedOn="{StaticResource QuietButton}">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding DoneCount}" Value="0">
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Button.Style>
-                            <TextBlock Text="{Binding DoneCount, StringFormat=완료한 일 {0}개 지우기}" TextTrimming="CharacterEllipsis" />
-                        </Button>
+                        <!--
+                            목록 아래의 버튼들. "완료한 일 지우기"는 완료한 일이 있을 때, "삭제 취소"는 무언가를 지운 직후에만 나온다.
+                            자리가 모자라면 "완료한 일 지우기"의 글자가 줄도록 "삭제 취소"를 먼저 놓고, Tab 순서는 보이는 대로 맞춘다.
+                        -->
+                        <DockPanel x:Name="BottomRow" DockPanel.Dock="Bottom" HorizontalAlignment="Center" Margin="6,0"
+                                   KeyboardNavigation.TabNavigation="Local" PreviewKeyDown="BottomRow_PreviewKeyDown"
+                                   PreviewMouseLeftButtonDown="BottomRow_PreviewMouseLeftButtonDown">
+                            <Button x:Name="UndoButton" DockPanel.Dock="Right" Margin="0,0,0,10" TabIndex="1"
+                                    Content="삭제 취소" ToolTip="Ctrl+Z를 눌러도 돼요" Click="UndoButton_Click">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource QuietButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding UndoOffers}" Value="0">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <Button x:Name="DeleteDoneButton" Margin="0,0,0,10" TabIndex="0"
+                                    ToolTip="지운 뒤에 되돌릴 수 있어요" Click="DeleteDoneButton_Click">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource QuietButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding DoneCount}" Value="0">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <TextBlock Text="{Binding DoneCount, StringFormat=완료한 일 {0}개 지우기}" TextTrimming="CharacterEllipsis" />
+                            </Button>
+                        </DockPanel>
 
                         <Grid Margin="0,0,0,4">
                             <ScrollViewer x:Name="ListScroll" Style="{StaticResource ThinScrollViewer}">

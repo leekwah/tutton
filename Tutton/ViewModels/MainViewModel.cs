@@ -22,6 +22,7 @@ public sealed class MainViewModel : ObservableObject
     private IReadOnlyList<ColorFilter> _filters = [];
     private string? _filterKey;
     private bool _isFilterOpen;
+    private int _undoOffers;
 
     public MainViewModel(StateStore store, FontCatalog fontCatalog, SettingsViewModel settings, ColorPalette palette)
     {
@@ -212,7 +213,7 @@ public sealed class MainViewModel : ObservableObject
             item.PropertyChanged -= OnItemChanged;
             Items.RemoveAt(index);
         }
-        _undoSteps.Push(new Deletion(deleted));
+        AddUndoStep(new Deletion(deleted));
         OnItemsChanged();
     }
 
@@ -221,7 +222,25 @@ public sealed class MainViewModel : ObservableObject
     {
         List<TodoItemViewModel> painted = [.. Items.Where(i => i.ColorKey == color.Key)];
         Repaint(painted, null);
-        _undoSteps.Push(new ColorDeletion(color, Palette.Remove(color), painted));
+        AddUndoStep(new ColorDeletion(color, Palette.Remove(color), painted));
+    }
+
+    /// <summary>
+    /// "삭제 취소" 버튼으로 되돌릴 수 있는 횟수. 0이면 버튼이 보이지 않는다.
+    /// 방금 지운 것만 센다. 오래전에 지운 것까지 버튼으로 되살아나면 놀랄 수 있기 때문이다. Ctrl+Z는 끝까지 되돌린다.
+    /// </summary>
+    public int UndoOffers
+    {
+        get => _undoOffers;
+        private set => Set(ref _undoOffers, value);
+    }
+
+    public void WithdrawUndoOffers() => UndoOffers = 0;
+
+    private void AddUndoStep(UndoStep step)
+    {
+        _undoSteps.Push(step);
+        UndoOffers++;
     }
 
     /// <summary>다음에 되돌릴 것이 색인지. 색 고르는 창에서는 색만 되돌린다.</summary>
@@ -231,14 +250,18 @@ public sealed class MainViewModel : ObservableObject
     /// 마지막으로 지운 할 일이나 색을 되살리고, 돌아온 할 일이 보이는 줄 중 몇 번째인지 돌려준다. 그런 할 일이 없으면 null.
     /// 돌아온 것이 걸러져 보이지 않으면 전체 보기로 돌아간다.
     /// </summary>
-    public int? UndoDelete() => _undoSteps.TryPop(out var step)
-        ? step switch
+    public int? UndoDelete()
+    {
+        if (!_undoSteps.TryPop(out var step))
+            return null;
+        UndoOffers = Math.Max(0, UndoOffers - 1);
+        return step switch
         {
             Deletion deletion => Undo(deletion),
             ColorDeletion deletion => Undo(deletion),
             _ => null,
-        }
-        : null;
+        };
+    }
 
     private int? Undo(ColorDeletion deletion)
     {
