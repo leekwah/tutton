@@ -13,6 +13,7 @@ public sealed class MainViewModel : ObservableObject
 
     private readonly StateStore _store;
     private readonly FontCatalog _fontCatalog;
+    private readonly Stack<Deletion> _deletions = new();
     private string _title;
     private bool _isPinned;
     private FontOption _selectedFont;
@@ -43,6 +44,9 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public ObservableCollection<TodoItemViewModel> Items { get; } = [];
+
+    /// <summary>완료한 할 일의 수. 0이면 한꺼번에 지우는 버튼이 보이지 않는다.</summary>
+    public int DoneCount => Items.Count(i => i.IsDone);
 
     public SettingsViewModel Settings { get; }
 
@@ -105,15 +109,42 @@ public sealed class MainViewModel : ObservableObject
         if (text.Length == 0)
             return;
         Items.Insert(0, Track(new TodoItemViewModel(text)));
-        SaveItems();
+        // 맨 위에 하나가 들어가 모두 한 칸씩 밀렸으므로, 지운 것들이 돌아갈 자리도 함께 민다.
+        foreach (var deletion in _deletions)
+            deletion.Shift++;
+        OnItemsChanged();
     }
 
-    private void Delete(TodoItemViewModel item)
+    private void Delete(TodoItemViewModel item) => Delete(i => i == item);
+
+    /// <summary>완료한 할 일을 모두 지운다. 되돌리면 한꺼번에 돌아온다.</summary>
+    public void DeleteDone() => Delete(i => i.IsDone);
+
+    private void Delete(Func<TodoItemViewModel, bool> match)
     {
-        if (!Items.Remove(item))
+        List<(int Index, TodoItemViewModel Item)> deleted = [.. Items.Index().Where(row => match(row.Item))];
+        if (deleted.Count == 0)
             return;
-        item.PropertyChanged -= OnItemChanged;
-        SaveItems();
+        // 앞에서부터 지우면 뒤의 번호가 당겨지므로 뒤에서부터 지운다.
+        foreach (var (index, item) in Enumerable.Reverse(deleted))
+        {
+            item.PropertyChanged -= OnItemChanged;
+            Items.RemoveAt(index);
+        }
+        _deletions.Push(new Deletion(deleted));
+        OnItemsChanged();
+    }
+
+    /// <summary>마지막으로 지운 것을 원래 자리에 되살리고 그 첫 줄의 번호를 돌려준다. 되돌릴 것이 없으면 null.</summary>
+    public int? UndoDelete()
+    {
+        if (!_deletions.TryPop(out var deletion))
+            return null;
+        // 작은 번호부터 넣어야 다음 번호가 지우기 전의 자리와 맞는다.
+        foreach (var (index, item) in deletion.Rows)
+            Items.Insert(index + deletion.Shift, Track(item));
+        OnItemsChanged();
+        return deletion.Rows[0].Index + deletion.Shift;
     }
 
     private TodoItemViewModel Track(TodoItemViewModel item)
@@ -130,10 +161,23 @@ public sealed class MainViewModel : ObservableObject
         if (e.PropertyName == nameof(TodoItemViewModel.ColorKey))
             ApplyColor((TodoItemViewModel)sender!);
         // Color처럼 저장된 값에서 계산되는 것이 바뀔 때는 저장하지 않는다.
-        if (e.PropertyName is nameof(TodoItemViewModel.IsDone) or nameof(TodoItemViewModel.ColorKey))
-            SaveItems();
+        if (e.PropertyName is nameof(TodoItemViewModel.Text) or nameof(TodoItemViewModel.IsDone) or nameof(TodoItemViewModel.ColorKey))
+            OnItemsChanged();
     }
 
-    private void SaveItems() => _store.Update(s =>
-        s.Items = [.. Items.Select(i => new TodoItem { Text = i.Text, IsDone = i.IsDone, Color = i.ColorKey })]);
+    private void OnItemsChanged()
+    {
+        OnPropertyChanged(nameof(DoneCount));
+        _store.Update(s =>
+            s.Items = [.. Items.Select(i => new TodoItem { Text = i.Text, IsDone = i.IsDone, Color = i.ColorKey })]);
+    }
+
+    /// <summary>한 번에 지운 할 일들과 지우기 전의 자리. 앱을 끄면 사라진다.</summary>
+    private sealed class Deletion(List<(int Index, TodoItemViewModel Item)> rows)
+    {
+        public List<(int Index, TodoItemViewModel Item)> Rows { get; } = rows;
+
+        /// <summary>지운 뒤에 새로 추가한 할 일의 수.</summary>
+        public int Shift { get; set; }
+    }
 }

@@ -13,7 +13,7 @@ using Screen = System.Windows.Forms.Screen;
 
 namespace Tutton;
 
-/// <summary>창의 동작만 다룬다. 끌기, 숨기기, 위치와 크기, 키보드 포커스, 제목 고치기, 색 고르는 창, 설정 화면.</summary>
+/// <summary>창의 동작만 다룬다. 끌기, 숨기기, 위치와 크기, 키보드 포커스, 제목과 할 일 고치기, 색 고르는 창, 설정 화면.</summary>
 public partial class MainWindow : Window
 {
     private const double KeyboardStep = 16;
@@ -24,6 +24,8 @@ public partial class MainWindow : Window
     private bool _placedByKeyboard;
     private Point _titlePressedAt;
     private TodoItemViewModel? _coloringItem;
+    private readonly TextBox _editBox;
+    private TodoItemViewModel? _editingItem;
 
     public MainWindow(MainViewModel viewModel, StateStore store)
     {
@@ -37,6 +39,11 @@ public partial class MainWindow : Window
         _newTodoInput = new EnterInput(InputBox, AddTodo);
         _newTodoInput.CompositionChanged += UpdatePlaceholder;
         _ = new EnterInput(TitleBox, () => EndTitleEdit(save: true));
+        _editBox = new TextBox { Style = (Style)FindResource("TodoEditBox") };
+        _editBox.PreviewKeyDown += EditBox_PreviewKeyDown;
+        _editBox.LostFocus += (_, _) => EndTodoEdit(save: true);
+        _ = new EnterInput(_editBox, () => EndTodoEdit(save: true));
+        _viewModel.Items.CollectionChanged += (_, _) => ForgetTyping(InputBox);
         _ = new EnterInput(InputHintBox, SaveHints);
         _ = new EnterInput(EmptyHintBox, SaveHints);
     }
@@ -72,6 +79,7 @@ public partial class MainWindow : Window
     {
         base.OnClosing(e);
         EndTitleEdit(save: true);
+        EndTodoEdit(save: true);
         SaveHints(); // Alt+F4나 종료는 포커스를 옮기지 않아 LostFocus 저장이 일어나지 않을 수 있다.
         if (AllowClose)
             return;
@@ -302,6 +310,107 @@ public partial class MainWindow : Window
 
     private void TitleBox_LostFocus(object sender, RoutedEventArgs e) => EndTitleEdit(save: true);
 
+    // ───────── 할 일 고치기 ─────────
+
+    // 한 번에 하나만 고치므로 입력칸도 하나만 만들어 두고, 고칠 줄의 EditSlot에 끼웠다가 뺀다.
+
+    private void TodoItems_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        // 체크, 삭제 버튼, 입력칸은 이 이벤트를 먼저 처리해서 여기까지 오지 않는다.
+        if (e.ClickCount != 2 || RowIndexOf(e.OriginalSource) is not (>= 0 and var index))
+            return;
+        e.Handled = true;
+        BeginTodoEdit(index);
+        _editBox.CaretIndex = CaretIndexAt(e.GetPosition(_editBox));
+    }
+
+    private void BeginTodoEdit(int index)
+    {
+        var item = _viewModel.Items[index];
+        if (item == _editingItem || TodoPart<Decorator>(index, "EditSlot") is not { } slot)
+            return;
+        EndTodoEdit(save: true);
+        _editingItem = item;
+        item.IsEditing = true;
+        _editBox.Text = item.Text;
+        ForgetTyping(_editBox); // 앞서 고친 다른 할 일의 글자가 Ctrl+Z로 나오지 않게 한다.
+        slot.Child = _editBox;
+        _editBox.UpdateLayout();
+        _editBox.Focus();
+        _editBox.CaretIndex = _editBox.Text.Length;
+    }
+
+    /// <summary>제목과 마찬가지로 여러 곳에서 겹쳐 불려도 처음 한 번만 처리한다.</summary>
+    private void EndTodoEdit(bool save)
+    {
+        if (_editingItem is not { } item)
+            return;
+        _editingItem = null;
+        // 조합 중인 한글은 포커스가 떠날 때 확정되므로, 포커스를 먼저 옮기고 나서 읽는다.
+        if (_editBox.IsKeyboardFocused)
+            FocusRow(_viewModel.Items.IndexOf(item));
+        if (save)
+            item.Text = _editBox.Text;
+        item.IsEditing = false;
+        ((Decorator)_editBox.Parent).Child = null;
+    }
+
+    private void EditBox_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape)
+            return;
+        e.Handled = true;
+        EndTodoEdit(save: false);
+    }
+
+    /// <summary>두 번 누른 자리에서 가장 가까운 글자 사이.</summary>
+    private int CaretIndexAt(Point point)
+    {
+        var index = _editBox.GetCharacterIndexFromPoint(point, snapToText: true);
+        if (index < 0)
+            return _editBox.Text.Length;
+        var left = _editBox.GetRectFromCharacterIndex(index).X;
+        var right = _editBox.GetRectFromCharacterIndex(index, trailingEdge: true).X;
+        return point.X > (left + right) / 2 ? index + 1 : index;
+    }
+
+    // ───────── 지우기와 되돌리기 ─────────
+
+    private void DeleteDoneButton_Click(object sender, RoutedEventArgs e)
+    {
+        _viewModel.DeleteDone();
+        FocusRowLater(0); // 버튼이 사라지므로 포커스를 옮겨 둔다.
+    }
+
+    private void DeleteDoneButton_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Up)
+            return;
+        e.Handled = true;
+        FocusRow(_viewModel.Items.Count - 1);
+    }
+
+    /// <summary>
+    /// Ctrl+Z가 할 일을 되살릴 차례인지. 글자를 고치는 중이면 글자 되돌리기에 양보한다.
+    /// 새 할 일 입력칸은 할 일을 지운 뒤로 글자를 쓰지 않았을 때만(되돌릴 글자가 없을 때만) 할 일을 되살린다.
+    /// </summary>
+    private bool UndoesDelete => TodoPage.IsVisible && Page.IsEnabled && !ColorPopup.IsOpen
+        && (Keyboard.FocusedElement is not TextBox box
+            || (box == InputBox && !InputBox.CanUndo && !_newTodoInput.IsComposing));
+
+    private void UndoDelete()
+    {
+        if (_viewModel.UndoDelete() is { } index)
+            FocusRowLater(index);
+    }
+
+    /// <summary>입력칸이 기억하는 글자 되돌리기 기록을 비운다.</summary>
+    private static void ForgetTyping(TextBox box)
+    {
+        box.IsUndoEnabled = false;
+        box.IsUndoEnabled = true;
+    }
+
     // ───────── 설정 화면 ─────────
 
     /// <summary>지금 보이는 화면으로 포커스를 옮긴다. 설정 화면이면 입력칸이 숨어 있어 포커스를 받지 못한다.</summary>
@@ -395,7 +504,16 @@ public partial class MainWindow : Window
 
         if (e.Key == Key.F2 && !ClosePrompt.IsVisible)
         {
-            BeginTitleEdit();
+            // 할 일에 포커스가 있으면 그 할 일을, 아니면 제목을 고친다.
+            if (RowIndexOf(Keyboard.FocusedElement) is >= 0 and var index)
+                BeginTodoEdit(index);
+            else
+                BeginTitleEdit();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control && UndoesDelete)
+        {
+            UndoDelete();
             e.Handled = true;
         }
 
@@ -452,13 +570,15 @@ public partial class MainWindow : Window
         // 창의 빈 곳은 눌러도 포커스가 옮겨 가지 않으므로 직접 끝낸다.
         if (!TitleBox.IsMouseOver)
             EndTitleEdit(save: true);
+        if (!_editBox.IsMouseOver)
+            EndTodoEdit(save: true);
         base.OnPreviewMouseDown(e);
     }
 
     private void TodoItems_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         var index = RowIndexOf(e.OriginalSource);
-        if (index < 0)
+        if (index < 0 || e.OriginalSource == _editBox) // 고치는 중의 방향키와 Delete는 글자에 쓴다.
             return;
 
         // 키보드에서 우클릭에 해당하는 키. F10은 Alt처럼 Key.System으로 온다.
@@ -476,11 +596,14 @@ public partial class MainWindow : Window
                 FocusRow(index - 1);
                 break;
             case Key.Down:
-                FocusRow(Math.Min(index + 1, _viewModel.Items.Count - 1));
+                if (index + 1 < _viewModel.Items.Count)
+                    FocusRow(index + 1);
+                else
+                    DeleteDoneButton.Focus(); // 완료한 일이 없으면 숨어 있어서 포커스가 그대로 남는다.
                 break;
             case Key.Delete:
                 _viewModel.DeleteCommand.Execute(_viewModel.Items[index]);
-                FocusRowAfterDelete(index);
+                FocusRowLater(index);
                 break;
             default:
                 return;
@@ -492,14 +615,14 @@ public partial class MainWindow : Window
     {
         // Click은 Command보다 먼저 온다. 아직 지워지기 전이라 몇 번째 줄인지 알 수 있다.
         if (e.OriginalSource is Button)
-            FocusRowAfterDelete(RowIndexOf(e.OriginalSource));
+            FocusRowLater(RowIndexOf(e.OriginalSource));
     }
 
-    /// <summary>지운 줄과 함께 포커스가 사라지지 않도록 그 자리에 온 줄로 옮긴다.</summary>
-    private void FocusRowAfterDelete(int index) => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+    /// <summary>지우거나 되살린 뒤에 포커스를 옮긴다. 마지막 줄을 지웠으면 그 앞줄로 간다. 목록이 바뀐 직후에는 줄이 아직 만들어지지 않았으므로 화면에 반영된 다음에 옮긴다.</summary>
+    private void FocusRowLater(int index) => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
         FocusRow(Math.Min(index, _viewModel.Items.Count - 1)));
 
-    private int RowIndexOf(object source) =>
+    private int RowIndexOf(object? source) =>
         source is DependencyObject element && TodoItems.ContainerFromElement(element) is { } row
             ? TodoItems.ItemContainerGenerator.IndexFromContainer(row)
             : -1;
@@ -507,24 +630,24 @@ public partial class MainWindow : Window
     /// <summary>그 줄의 체크로 포커스를 옮긴다. 줄이 없으면 입력칸으로 간다.</summary>
     private void FocusRow(int index)
     {
-        if (index >= 0
-            && TodoItems.ItemContainerGenerator.ContainerFromIndex(index) is ContentPresenter row
-            && TodoItems.ItemTemplate.FindName("Check", row) is CheckBox check)
-        {
+        if (TodoPart<CheckBox>(index, "Check") is { } check)
             check.Focus();
-        }
         else
-        {
             InputBox.Focus();
-        }
     }
+
+    /// <summary>TodoItemTemplate 안에서 이름으로 찾은 요소. 그 줄이 없으면 null.</summary>
+    private T? TodoPart<T>(int index, string name) where T : class =>
+        index >= 0 && TodoItems.ItemContainerGenerator.ContainerFromIndex(index) is ContentPresenter row
+            ? TodoItems.ItemTemplate.FindName(name, row) as T
+            : null;
 
     // ───────── 할 일 색 고르기 ─────────
 
     private void TodoItems_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
     {
         var index = RowIndexOf(e.OriginalSource);
-        if (index < 0)
+        if (index < 0 || _editBox.IsMouseOver) // 고치는 칸에서는 붙여넣기 등이 있는 기본 메뉴가 뜬다.
             return;
         OpenColorPopup(index);
         e.Handled = true;

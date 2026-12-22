@@ -37,8 +37,12 @@
 
         <DataTemplate x:Key="TodoItemTemplate" DataType="{x:Type vm:TodoItemViewModel}">
             <Grid x:Name="Row" MinHeight="42" Margin="0,0,0,10">
-                <Border Style="{StaticResource RaisedShadowLayer}" />
+                <Border x:Name="Shadow" Style="{StaticResource RaisedShadowLayer}" />
                 <Border x:Name="Surface" Style="{StaticResource RaisedSurface}" />
+                <!-- 고치는 동안에는 새 할 일 입력칸처럼 안으로 들어간다. -->
+                <c:InsetSurface x:Name="EditSurface" Style="{StaticResource InsetBase}" Visibility="Collapsed"
+                                CornerRadius="{StaticResource ItemRadius}"
+                                Stroke="{StaticResource AccentBrush}" StrokeThickness="2" />
                 <!-- 고른 색의 띠. 굵기가 바뀌어도 글자가 움직이지 않도록 내용과 겹쳐 둔다. -->
                 <Border x:Name="ColorLine" Visibility="Collapsed" IsHitTestVisible="False" CornerRadius="{StaticResource ItemRadius}"
                         BorderBrush="{Binding Color.Line}"
@@ -61,6 +65,8 @@
                             <SolidColorBrush x:Name="LabelBrush" Color="{StaticResource TextColor}" />
                         </TextBlock.Foreground>
                     </TextBlock>
+                    <!-- 고칠 때 MainWindow.xaml.cs가 입력칸 하나를 여기에 끼운다. TextBox가 글자 양옆에 두는 2만큼 여백을 줄였다. -->
+                    <Decorator x:Name="EditSlot" Grid.Column="1" Margin="8,0,4,0" VerticalAlignment="Center" />
                     <Button x:Name="Delete" Grid.Column="2" Style="{StaticResource DeleteButton}" Opacity="0"
                             VerticalAlignment="Center" ToolTip="삭제"
                             AutomationProperties.Name="{Binding Text, StringFormat={}{0} 삭제}"
@@ -94,6 +100,15 @@
                     <Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource SurfaceBrush}" />
                     <Setter TargetName="Label" Property="Foreground" Value="{Binding Color.Text}" />
                     <Setter TargetName="Check" Property="Foreground" Value="{Binding Color.Text}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsEditing}" Value="True">
+                    <Setter TargetName="Shadow" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="Surface" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="ColorLine" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="Label" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="EditSurface" Property="Visibility" Value="Visible" />
+                    <!-- 고치는 중의 X는 "취소"로 보일 수 있어서 숨긴다. -->
+                    <Setter TargetName="Delete" Property="Visibility" Value="Hidden" />
                 </DataTrigger>
                 <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
                     <Setter TargetName="Delete" Property="Opacity" Value="1" />
@@ -180,11 +195,28 @@
                                        IsHitTestVisible="False" Foreground="{StaticResource PlaceholderBrush}" />
                         </Grid>
 
+                        <!-- 완료한 일이 있을 때만 목록 아래에 나온다. -->
+                        <Button x:Name="DeleteDoneButton" DockPanel.Dock="Bottom" Margin="14,0,14,10"
+                                ToolTip="Ctrl+Z로 되돌릴 수 있어요" Click="DeleteDoneButton_Click"
+                                PreviewKeyDown="DeleteDoneButton_PreviewKeyDown">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource QuietButton}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding DoneCount}" Value="0">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                            <TextBlock Text="{Binding DoneCount, StringFormat=완료한 일 {0}개 지우기}" TextTrimming="CharacterEllipsis" />
+                        </Button>
+
                         <Grid Margin="0,0,0,4">
                             <ScrollViewer x:Name="ListScroll" Style="{StaticResource ThinScrollViewer}">
                                 <ItemsControl x:Name="TodoItems" ItemsSource="{Binding Items}" ItemTemplate="{StaticResource TodoItemTemplate}"
                                               Margin="14,7,14,6" Focusable="False"
                                               PreviewKeyDown="TodoItems_PreviewKeyDown" ButtonBase.Click="TodoItems_Click"
+                                              MouseLeftButtonDown="TodoItems_MouseLeftButtonDown"
                                               MouseRightButtonUp="TodoItems_MouseRightButtonUp" />
                             </ScrollViewer>
                             <TextBlock Text="{Binding Settings.EmptyHint}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="20,0,20,24" TextWrapping="Wrap" TextAlignment="Center"

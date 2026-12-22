@@ -30,6 +30,17 @@
         </Setter>
     </Style>
 
+    <Style x:Key="QuietFocusRing">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Border BorderBrush="{StaticResource AccentBrush}" BorderThickness="2"
+                            CornerRadius="{StaticResource ButtonRadius}" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="MenuItemFocusRing">
         <Setter Property="Control.Template">
             <Setter.Value>
@@ -129,6 +140,51 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <!-- 눈에 덜 띄어야 하는 글자 버튼. 삭제 버튼처럼 마우스를 올렸을 때만 바탕이 보인다. -->
+    <Style x:Key="QuietButton" TargetType="Button">
+        <Setter Property="MinHeight" Value="30" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{StaticResource DoneTextBrush}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource QuietFocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Face" Background="Transparent" Padding="14,3" CornerRadius="{StaticResource ButtonRadius}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Face" Property="Background" Value="{StaticResource HoverBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 할 일의 내용을 고치는 칸. 글자가 그 자리에 있도록 상자 없이 두고, 바탕은 할 일 줄이 그린다. 글자색은 보일 때와 같다. -->
+    <Style x:Key="TodoEditBox" TargetType="TextBox">
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+        <Setter Property="CaretBrush" Value="{StaticResource AccentBrush}" />
+        <Setter Property="AutomationProperties.Name" Value="할 일 고치기" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <ScrollViewer x:Name="PART_ContentHost" Focusable="False" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsDone}" Value="True">
+                <Setter Property="Foreground" Value="{StaticResource DoneTextBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding HasColor}" Value="True">
+                <Setter Property="Foreground" Value="{Binding Color.Text}" />
+            </DataTrigger>
+        </Style.Triggers>
     </Style>
 
     <Style x:Key="TodoCheckBox" TargetType="CheckBox">

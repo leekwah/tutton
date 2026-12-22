@@ -2,11 +2,30 @@ namespace Tutton.ViewModels;
 
 public sealed class TodoItemViewModel(string text, bool isDone = false, string? colorKey = null) : ObservableObject
 {
+    private string _text = text;
     private bool _isDone = isDone;
     private string? _colorKey = colorKey;
     private TodoColor? _color;
+    private bool _isEditing;
 
-    public string Text { get; } = text;
+    /// <summary>할 일의 내용. 고치면서 모두 지우면 실수로 보고 원래 내용을 그대로 둔다.</summary>
+    public string Text
+    {
+        get => _text;
+        set
+        {
+            var text = value.Trim();
+            if (text.Length > 0 && Set(ref _text, text))
+                OnPropertyChanged(nameof(AccessibleName));
+        }
+    }
+
+    /// <summary>지금 내용을 고치는 중인지. 줄의 모양을 바꾸는 데만 쓰고 저장하지 않는다.</summary>
+    public bool IsEditing
+    {
+        get => _isEditing;
+        set => Set(ref _isEditing, value);
+    }
 
     public bool IsDone
     {
