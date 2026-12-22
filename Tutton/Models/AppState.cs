@@ -1,4 +1,4 @@
-namespace TodoList.Models;
+namespace Tutton.Models;
 
 /// <summary>data.json에 그대로 저장되는 앱의 전체 상태.</summary>
 public sealed class AppState

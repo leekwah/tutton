@@ -1,10 +1,10 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows.Input;
-using TodoList.Models;
-using TodoList.Services;
+using Tutton.Models;
+using Tutton.Services;
 
-namespace TodoList.ViewModels;
+namespace Tutton.ViewModels;
 
 /// <summary>할 일 데이터와 명령. 창이나 컨트롤은 알지 못한다.</summary>
 public sealed class MainViewModel : ObservableObject

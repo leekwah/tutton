@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace TodoList.Services;
+namespace Tutton.Services;
 
 /// <summary>앱을 하나만 실행하고, 두 번째 실행은 첫 번째 창을 부르는 신호로 바꾼다.</summary>
 public sealed class SingleInstance : IDisposable

@@ -1,4 +1,4 @@
-namespace TodoList.Services;
+namespace Tutton.Services;
 
 /// <summary>실제 화면 픽셀 단위의 사각형.</summary>
 public readonly record struct PixelRect(int X, int Y, int Width, int Height)

@@ -1,9 +1,9 @@
 using System.IO;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using TodoList.Models;
+using Tutton.Models;
 
-namespace TodoList.Services;
+namespace Tutton.Services;
 
 /// <summary>앱 상태를 JSON 파일 하나로 읽고 쓴다. UI 스레드에서만 사용한다.</summary>
 public sealed class StateStore

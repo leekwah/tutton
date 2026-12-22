@@ -6,11 +6,11 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
-using TodoList.Services;
-using TodoList.ViewModels;
+using Tutton.Services;
+using Tutton.ViewModels;
 using Screen = System.Windows.Forms.Screen;
 
-namespace TodoList;
+namespace Tutton;
 
 /// <summary>창의 동작만 다룬다. 끌기, 숨기기, 위치, 키보드 포커스, 한글 입력이 끝나는 시점.</summary>
 public partial class MainWindow : Window
@@ -62,7 +62,7 @@ public partial class MainWindow : Window
         InputBox.Focus();
     }
 
-    /// <summary>X 버튼, Alt+F4, 작업표시줄의 "창 닫기"가 모두 이곳을 지난다.</summary>
+    /// <summary>X 버튼과 Alt+F4가 모두 이곳을 지난다.</summary>
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
@@ -70,7 +70,7 @@ public partial class MainWindow : Window
             return;
         e.Cancel = true;
         FontPopup.IsOpen = false;
-        Hide(); // 숨긴 창은 작업표시줄에서도 사라진다.
+        Hide();
     }
 
     private void HideButton_Click(object sender, RoutedEventArgs e) => Close();

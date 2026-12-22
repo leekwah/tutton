@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
-namespace TodoList.ViewModels;
+namespace Tutton.ViewModels;
 
 public abstract class ObservableObject : INotifyPropertyChanged
 {

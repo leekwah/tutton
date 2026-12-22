@@ -1,6 +1,6 @@
 using Forms = System.Windows.Forms;
 
-namespace TodoList.Services;
+namespace Tutton.Services;
 
 /// <summary>WPF에는 트레이 아이콘이 없어서 WinForms의 NotifyIcon을 감싸 쓴다.</summary>
 public sealed class TrayIcon : IDisposable

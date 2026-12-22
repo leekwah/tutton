@@ -1,4 +1,4 @@
-namespace TodoList.ViewModels;
+namespace Tutton.ViewModels;
 
 public sealed class TodoItemViewModel(string text, bool isDone = false) : ObservableObject
 {
