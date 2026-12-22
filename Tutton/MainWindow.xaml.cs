@@ -480,7 +480,7 @@ public partial class MainWindow : Window
     }
 
     private void SettingsButton_Unchecked(object sender, RoutedEventArgs e) =>
-        GeneralButton.IsChecked = ColorsButton.IsChecked = HintsButton.IsChecked = false;
+        GeneralButton.IsChecked = LookButton.IsChecked = HintsButton.IsChecked = false;
 
     /// <summary>글꼴이 크면 펼친 칸이 창 아래로 넘칠 수 있으므로 보이는 곳까지 스크롤한다.</summary>
     private void GeneralButton_Checked(object sender, RoutedEventArgs e)
@@ -489,16 +489,16 @@ public partial class MainWindow : Window
         GeneralPanel.BringIntoView();
     }
 
-    private void ColorsButton_Checked(object sender, RoutedEventArgs e)
+    private void LookButton_Checked(object sender, RoutedEventArgs e)
     {
-        ColorsPanel.UpdateLayout();
-        ColorsPanel.BringIntoView();
+        LookPanel.UpdateLayout();
+        LookPanel.BringIntoView();
     }
 
     private void RestoreColorsButton_Click(object sender, RoutedEventArgs e)
     {
         _viewModel.Palette.RestoreDefaults();
-        ColorsButton.Focus(); // 버튼이 사라지므로 포커스를 옮겨 둔다.
+        LookButton.Focus(); // 버튼이 사라지므로 포커스를 옮겨 둔다.
     }
 
     private void HintsButton_Checked(object sender, RoutedEventArgs e)

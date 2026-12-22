@@ -310,39 +310,39 @@
                                         <TextBlock Text="작업표시줄에 아이콘 보이기" TextWrapping="Wrap" />
                                     </CheckBox>
                                 </StackPanel>
-                                <ToggleButton x:Name="FontButton" Margin="0,10,0,0" AutomationProperties.Name="글꼴"
-                                              IsChecked="{Binding IsOpen, ElementName=FontPopup}">
-                                    <ToggleButton.Style>
-                                        <Style TargetType="ToggleButton" BasedOn="{StaticResource SettingExpander}">
-                                            <Style.Triggers>
-                                                <!-- 열린 상태에서 버튼을 누르면 "바깥 클릭으로 닫힘" 직후 다시 열리는 것을 막는다. -->
-                                                <DataTrigger Binding="{Binding IsOpen, ElementName=FontPopup}" Value="True">
-                                                    <Setter Property="IsHitTestVisible" Value="False" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </ToggleButton.Style>
-                                    <DockPanel>
-                                        <TextBlock Text="글꼴" />
-                                        <TextBlock Text="{Binding SelectedFont.Name}" Margin="12,0,0,0" TextAlignment="Right"
-                                                   TextTrimming="CharacterEllipsis" Foreground="{StaticResource DoneTextBrush}" />
-                                    </DockPanel>
+                                <ToggleButton x:Name="LookButton" Style="{StaticResource SettingExpander}" Margin="0,10,0,0"
+                                              Checked="LookButton_Checked">
+                                    <TextBlock Text="모양" />
                                 </ToggleButton>
-                                <ToggleButton x:Name="ColorsButton" Style="{StaticResource SettingExpander}" Margin="0,10,0,0"
-                                              AutomationProperties.Name="할 일 색" Checked="ColorsButton_Checked">
-                                    <TextBlock Text="할 일 색" />
-                                </ToggleButton>
-                                <StackPanel x:Name="ColorsPanel" Margin="12,0,0,4">
+                                <StackPanel x:Name="LookPanel" Margin="12,0,0,4">
                                     <StackPanel.Style>
                                         <Style TargetType="StackPanel">
                                             <Setter Property="Visibility" Value="Collapsed" />
                                             <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsChecked, ElementName=ColorsButton}" Value="True">
+                                                <DataTrigger Binding="{Binding IsChecked, ElementName=LookButton}" Value="True">
                                                     <Setter Property="Visibility" Value="Visible" />
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
                                     </StackPanel.Style>
+                                    <ToggleButton x:Name="FontButton" Margin="0,10,0,0" AutomationProperties.Name="글꼴"
+                                                  IsChecked="{Binding IsOpen, ElementName=FontPopup}">
+                                        <ToggleButton.Style>
+                                            <Style TargetType="ToggleButton" BasedOn="{StaticResource SettingExpander}">
+                                                <Style.Triggers>
+                                                    <!-- 열린 상태에서 버튼을 누르면 "바깥 클릭으로 닫힘" 직후 다시 열리는 것을 막는다. -->
+                                                    <DataTrigger Binding="{Binding IsOpen, ElementName=FontPopup}" Value="True">
+                                                        <Setter Property="IsHitTestVisible" Value="False" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ToggleButton.Style>
+                                        <DockPanel>
+                                            <TextBlock Text="글꼴" />
+                                            <TextBlock Text="{Binding SelectedFont.Name}" Margin="12,0,0,0" TextAlignment="Right"
+                                                       TextTrimming="CharacterEllipsis" Foreground="{StaticResource DoneTextBrush}" />
+                                        </DockPanel>
+                                    </ToggleButton>
                                     <TextBlock Text="선 굵기" Margin="6,7,6,3" Foreground="{StaticResource DoneTextBrush}" />
                                     <ListBox x:Name="LineWidthList" Style="{StaticResource PlainList}" ItemContainerStyle="{StaticResource LineWidthItem}"
                                              Margin="-4,0,-4,4" AutomationProperties.Name="선 굵기"
@@ -367,29 +367,29 @@
                                         </Button.Style>
                                         <TextBlock Text="기본 색 되돌리기" TextTrimming="CharacterEllipsis" />
                                     </Button>
-                                </StackPanel>
-                                <ToggleButton x:Name="HintsButton" Style="{StaticResource SettingExpander}" Margin="0,10,0,0"
-                                              Checked="HintsButton_Checked">
-                                    <TextBlock Text="문구 설정" />
-                                </ToggleButton>
-                                <StackPanel x:Name="HintsPanel" Margin="12,0,0,4">
-                                    <StackPanel.Style>
-                                        <Style TargetType="StackPanel">
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsChecked, ElementName=HintsButton}" Value="True">
-                                                    <Setter Property="Visibility" Value="Visible" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </StackPanel.Style>
-                                    <TextBlock Text="입력칸 문구" Margin="6,7,6,3" Foreground="{StaticResource DoneTextBrush}" />
-                                    <!-- 글자마다 저장하지 않고, Enter를 누르거나 칸을 벗어날 때 저장한다(TextBox.Text의 기본 동작이 LostFocus). -->
-                                    <TextBox x:Name="InputHintBox" Style="{StaticResource InputBox}" MaxLength="40"
-                                             AutomationProperties.Name="입력칸 문구" Text="{Binding Settings.InputHint}" />
-                                    <TextBlock Text="할 일이 없을 때 문구" Margin="6,7,6,3" Foreground="{StaticResource DoneTextBrush}" />
-                                    <TextBox x:Name="EmptyHintBox" Style="{StaticResource InputBox}" MaxLength="40"
-                                             AutomationProperties.Name="할 일이 없을 때 문구" Text="{Binding Settings.EmptyHint}" />
+                                    <ToggleButton x:Name="HintsButton" Style="{StaticResource SettingExpander}" Margin="0,10,0,0"
+                                                  Checked="HintsButton_Checked">
+                                        <TextBlock Text="문구 설정" />
+                                    </ToggleButton>
+                                    <StackPanel x:Name="HintsPanel" Margin="12,0,0,4">
+                                        <StackPanel.Style>
+                                            <Style TargetType="StackPanel">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsChecked, ElementName=HintsButton}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
+                                        <TextBlock Text="입력칸 문구" Margin="6,7,6,3" Foreground="{StaticResource DoneTextBrush}" />
+                                        <!-- 글자마다 저장하지 않고, Enter를 누르거나 칸을 벗어날 때 저장한다(TextBox.Text의 기본 동작이 LostFocus). -->
+                                        <TextBox x:Name="InputHintBox" Style="{StaticResource InputBox}" MaxLength="40"
+                                                 AutomationProperties.Name="입력칸 문구" Text="{Binding Settings.InputHint}" />
+                                        <TextBlock Text="할 일이 없을 때 문구" Margin="6,7,6,3" Foreground="{StaticResource DoneTextBrush}" />
+                                        <TextBox x:Name="EmptyHintBox" Style="{StaticResource InputBox}" MaxLength="40"
+                                                 AutomationProperties.Name="할 일이 없을 때 문구" Text="{Binding Settings.EmptyHint}" />
+                                    </StackPanel>
                                 </StackPanel>
                             </StackPanel>
                         </ScrollViewer>
