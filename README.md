@@ -47,7 +47,7 @@
 
 ## 저장 위치
 
-할 일과 설정은 이 PC의 `%AppData%\Tutton\data.json`에만 저장됩니다. 0.0.1에서 쓰던 `%AppData%\TodoList`의 할 일은 처음 켤 때 자동으로 가져오고, 옛 폴더는 지우지 않습니다.
+할 일과 설정은 이 PC의 `%AppData%\Tutton\data.json`에만 저장됩니다.
 
 ## 단축키
 
