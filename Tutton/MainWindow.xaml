@@ -143,7 +143,18 @@
                             <Path Style="{StaticResource IconPath}" Data="M0,0 L8,8 M8,0 L0,8" />
                         </Button>
                     </StackPanel>
-                    <TextBlock Text="할 일" FontSize="21" Margin="20,13,0,6" VerticalAlignment="Center" />
+                    <Grid Margin="20,13,10,6">
+                        <!-- 왼쪽 정렬이라 글자 위만 클릭 대상이고, 오른쪽 빈 곳은 끌기 전용으로 남는다. -->
+                        <TextBlock x:Name="TitleText" Text="{Binding Title}" FontSize="21" Cursor="IBeam"
+                                   MouseLeftButtonDown="TitleText_MouseLeftButtonDown" MouseMove="TitleText_MouseMove"
+                                   MouseLeftButtonUp="TitleText_MouseLeftButtonUp"
+                                   HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <!-- 왼쪽 -2는 TextBox가 글자 앞에 두는 여백만큼이다. -->
+                        <TextBox x:Name="TitleBox" Style="{StaticResource TitleBox}" FontSize="21" Margin="-2,0,0,0"
+                                 VerticalAlignment="Center" MaxLength="40" Visibility="Collapsed"
+                                 AutomationProperties.Name="제목" PreviewKeyDown="TitleBox_PreviewKeyDown"
+                                 LostFocus="TitleBox_LostFocus" />
+                    </Grid>
                 </DockPanel>
 
                 <Grid DockPanel.Dock="Top" Margin="14,7,14,6">

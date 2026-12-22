@@ -20,6 +20,7 @@
 | ↑ ↓ | 입력칸과 할 일 사이 이동 |
 | Space | 완료 표시, 버튼 누르기 |
 | Delete | 선택한 할 일 삭제 |
+| F2 | 제목 고치기 (Enter 저장, Esc 취소). 제목을 클릭해도 된다 |
 | Alt+방향키 | 창 옮기기 |
 | Alt+F4 | 트레이로 숨기기 |
 
@@ -29,7 +30,7 @@
 Tutton.sln
 Tutton/
 ├─ App.xaml(.cs)          앱의 수명: 단일 실행, 트레이, 종료
-├─ MainWindow.xaml(.cs)   화면과 창 동작: 끌기, 숨기기, 위치, 포커스, 한글 입력 시점
+├─ MainWindow.xaml(.cs)   화면과 창 동작: 끌기, 숨기기, 위치, 포커스, 제목 고치기
 ├─ ViewModels/            할 일 데이터와 명령. 창을 알지 못함
 ├─ Models/AppState.cs     data.json에 저장되는 모양
 ├─ Services/
@@ -38,7 +39,9 @@ Tutton/
 │  ├─ SingleInstance.cs   중복 실행 막기
 │  ├─ TrayIcon.cs         NotifyIcon
 │  └─ FontCatalog.cs      포함한 글꼴 + PC 글꼴 목록
-├─ Controls/InsetSurface.cs  안으로 들어간 면을 그리는 요소
+├─ Controls/
+│  ├─ InsetSurface.cs     안으로 들어간 면을 그리는 요소
+│  └─ EnterInput.cs       한글 조합이 끝난 뒤 Enter 처리
 ├─ Themes/
 │  ├─ Theme.xaml          색, 모서리, 그림자 값은 모두 여기
 │  └─ Styles.xaml         컨트롤 템플릿
@@ -50,8 +53,11 @@ Tutton/
 **그림자와 글자를 형제로 나눴다** (`Themes/Styles.xaml`)
 Effect를 건 요소는 자식까지 비트맵으로 그려집니다. 글자의 부모에 그림자를 걸면 글자도 흐려지므로, 그림자용 Border를 글자 뒤에 따로 둡니다. 안쪽 그림자는 WPF에 없어서 `InsetSurface.OnRender`에서 벡터로 직접 그립니다.
 
-**한글 Enter는 조합이 끝난 뒤 추가한다** (`MainWindow.xaml.cs`)
+**한글 Enter는 조합이 끝난 뒤 추가한다** (`Controls/EnterInput.cs`)
 조합 중의 Enter는 `Key.ImeProcessed`로 옵니다. 그때 바로 추가하면 마지막 글자가 빠질 수 있어서 표시만 해 두고 `TextInput` 이벤트 뒤에 추가합니다. 추가할 때 입력칸을 비우므로 Enter가 한 번 더 와도 빈 입력이 되어 무시됩니다. 같은 이유로 바인딩 대신 `InputBox.Text`를 직접 읽어 명령의 매개변수로 넘깁니다.
+
+**제목에서는 클릭과 끌기를 구별한다** (`MainWindow.xaml.cs`)
+제목 줄은 창을 끄는 곳이기도 합니다. 제목 글자를 누르면 바로 `DragMove`를 부르지 않고 기다렸다가, 누른 채 조금 움직이면 창을 끌고 그 전에 놓으면 제목을 고치게 합니다.
 
 **임시 파일에 쓴 뒤 이름을 바꾼다** (`Services/StateStore.cs`)
 `data.json`에 바로 쓰다가 꺼지면 반만 쓰인 파일이 남습니다. 임시 파일을 디스크까지 다 쓴 다음 이름만 바꿉니다. 파일이 잠겨서 못 읽은 경우는 손상으로 보지 않습니다. 빈 목록으로 시작하면 멀쩡한 파일을 덮어쓰기 때문입니다.
@@ -81,6 +87,8 @@ X 버튼과 Alt+F4가 모두 `OnClosing`을 지나므로 여기서만 숨기기�
 
 - [ ] Visual Studio에서 `Tutton.sln`이 열리고 F5로 실행된다
 - [ ] 한글을 조합하는 중에 Enter를 눌러도 마지막 글자가 남고 한 번만 추가된다 (예: "우유", "값", "빨래 널기")
+- [ ] 제목을 클릭해 한글로 고치고 Enter를 누르면 마지막 글자까지 저장된다
+- [ ] 제목을 끌면 창이 움직이고 고치기는 시작되지 않는다
 - [ ] 조합 중이던 글자를 지우면 안내 문구가 다시 보인다
 - [ ] 창 그림자가 부드럽고 글자가 또렷하다 (배율 100%, 125%, 150%)
 - [ ] 마우스로 눌렀을 때는 포커스 테두리가 없고, Tab으로 옮기면 보인다

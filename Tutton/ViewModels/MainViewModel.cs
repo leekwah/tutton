@@ -9,8 +9,11 @@ namespace Tutton.ViewModels;
 /// <summary>할 일 데이터와 명령. 창이나 컨트롤은 알지 못한다.</summary>
 public sealed class MainViewModel : ObservableObject
 {
+    private const string DefaultTitle = "할 일";
+
     private readonly StateStore _store;
     private readonly FontCatalog _fontCatalog;
+    private string _title;
     private bool _isPinned;
     private FontOption _selectedFont;
     private IReadOnlyList<FontOption> _fonts = [];
@@ -19,6 +22,7 @@ public sealed class MainViewModel : ObservableObject
     {
         _store = store;
         _fontCatalog = fontCatalog;
+        _title = string.IsNullOrWhiteSpace(store.State.Title) ? DefaultTitle : store.State.Title;
         _isPinned = store.State.IsPinned;
         _selectedFont = fontCatalog.Find(store.State.Font);
 
@@ -33,6 +37,20 @@ public sealed class MainViewModel : ObservableObject
 
     public ICommand AddCommand { get; }
     public ICommand DeleteCommand { get; }
+
+    /// <summary>창 위쪽의 제목. 비우면 기본 제목으로 돌아간다.</summary>
+    public string Title
+    {
+        get => _title;
+        set
+        {
+            var title = value.Trim();
+            if (title.Length == 0)
+                title = DefaultTitle;
+            if (Set(ref _title, title))
+                _store.Update(s => s.Title = title == DefaultTitle ? null : title);
+        }
+    }
 
     public bool IsPinned
     {

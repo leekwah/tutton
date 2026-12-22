@@ -5,6 +5,9 @@ public sealed class AppState
 {
     public List<TodoItem> Items { get; set; } = [];
 
+    /// <summary>사용자가 고친 제목. 고친 적이 없으면 null.</summary>
+    public string? Title { get; set; }
+
     /// <summary>그림자 여백까지 포함한 창 왼쪽 위의 실제 화면 픽셀 좌표. 저장한 적이 없으면 null.</summary>
     public int? WindowX { get; set; }
     public int? WindowY { get; set; }

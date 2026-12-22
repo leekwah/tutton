@@ -6,22 +6,23 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Tutton.Controls;
 using Tutton.Services;
 using Tutton.ViewModels;
 using Screen = System.Windows.Forms.Screen;
 
 namespace Tutton;
 
-/// <summary>창의 동작만 다룬다. 끌기, 숨기기, 위치, 키보드 포커스, 한글 입력이 끝나는 시점.</summary>
+/// <summary>창의 동작만 다룬다. 끌기, 숨기기, 위치, 키보드 포커스, 제목 고치기.</summary>
 public partial class MainWindow : Window
 {
     private const double KeyboardMoveStep = 16;
 
     private readonly MainViewModel _viewModel;
     private readonly StateStore _store;
-    private bool _isComposing;
-    private bool _addAfterComposition;
+    private readonly EnterInput _newTodoInput;
     private bool _movedByKeyboard;
+    private Point _titlePressedAt;
 
     public MainWindow(MainViewModel viewModel, StateStore store)
     {
@@ -30,10 +31,9 @@ public partial class MainWindow : Window
         DataContext = viewModel;
         InitializeComponent();
 
-        // TextBox가 이 이벤트들을 Handled로 만들기 때문에 handledEventsToo로 받아야 한다.
-        InputBox.AddHandler(TextCompositionManager.PreviewTextInputStartEvent, new TextCompositionEventHandler(OnComposing), true);
-        InputBox.AddHandler(TextCompositionManager.PreviewTextInputUpdateEvent, new TextCompositionEventHandler(OnComposing), true);
-        InputBox.AddHandler(TextCompositionManager.TextInputEvent, new TextCompositionEventHandler(OnComposed), true);
+        _newTodoInput = new EnterInput(InputBox, AddTodo);
+        _newTodoInput.CompositionChanged += UpdatePlaceholder;
+        _ = new EnterInput(TitleBox, () => EndTitleEdit(save: true));
     }
 
     /// <summary>true일 때만 창이 정말 닫힌다. 트레이의 "종료"와 Windows 종료에서 켠다.</summary>
@@ -66,6 +66,7 @@ public partial class MainWindow : Window
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
+        EndTitleEdit(save: true);
         if (AllowClose)
             return;
         e.Cancel = true;
@@ -93,7 +94,9 @@ public partial class MainWindow : Window
         }
     }
 
-    private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) => DragWindow();
+
+    private void DragWindow()
     {
         DragMove(); // 마우스를 놓을 때까지 돌아오지 않는다.
         SavePosition();
@@ -134,66 +137,87 @@ public partial class MainWindow : Window
         _store.Update(s => (s.WindowX, s.WindowY) = (window.X, window.Y));
     }
 
+    // ───────── 제목 고치기 ─────────
+
+    // 제목 위에서는 클릭과 끌기를 구별해야 한다. 바로 DragMove를 부르지 않고,
+    // 누른 채 조금 움직이면 창을 끌고 그 전에 놓으면 고치기를 시작한다.
+
+    private void TitleText_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        _titlePressedAt = e.GetPosition(this);
+        TitleText.CaptureMouse();
+        e.Handled = true; // TitleBar가 바로 끌기를 시작하지 않게 한다.
+    }
+
+    private void TitleText_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (!TitleText.IsMouseCaptured || e.LeftButton != MouseButtonState.Pressed)
+            return;
+        var moved = e.GetPosition(this) - _titlePressedAt;
+        if (Math.Abs(moved.X) < SystemParameters.MinimumHorizontalDragDistance
+            && Math.Abs(moved.Y) < SystemParameters.MinimumVerticalDragDistance)
+            return;
+        TitleText.ReleaseMouseCapture();
+        DragWindow();
+    }
+
+    private void TitleText_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!TitleText.IsMouseCaptured)
+            return;
+        TitleText.ReleaseMouseCapture();
+        BeginTitleEdit();
+    }
+
+    private void BeginTitleEdit()
+    {
+        if (TitleBox.IsVisible)
+            return;
+        TitleBox.Text = _viewModel.Title;
+        TitleText.Visibility = Visibility.Hidden; // Collapsed로 하면 제목 줄의 높이가 변할 수 있다.
+        TitleBox.Visibility = Visibility.Visible;
+        TitleBox.Focus();
+        TitleBox.SelectAll();
+    }
+
+    /// <summary>여러 곳에서 겹쳐 불려도 처음 한 번만 처리한다.</summary>
+    private void EndTitleEdit(bool save)
+    {
+        if (TitleBox.Visibility != Visibility.Visible)
+            return;
+        var text = TitleBox.Text;
+        var hadFocus = TitleBox.IsKeyboardFocused;
+        // 숨기면 LostFocus가 이 메서드를 다시 부르지만 위의 검사에서 끝난다.
+        TitleBox.Visibility = Visibility.Collapsed;
+        TitleText.Visibility = Visibility.Visible;
+        if (save)
+            _viewModel.Title = text;
+        if (hadFocus)
+            InputBox.Focus();
+    }
+
+    private void TitleBox_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape)
+            return;
+        e.Handled = true;
+        EndTitleEdit(save: false);
+    }
+
+    private void TitleBox_LostFocus(object sender, RoutedEventArgs e) => EndTitleEdit(save: true);
+
     // ───────── 새 할 일 입력 ─────────
 
-    /// <summary>
-    /// 한글을 조합하는 중에 누른 Enter는 입력기가 먼저 받아 Key.ImeProcessed로 온다.
-    /// 이때는 아직 마지막 글자가 확정되지 않았으므로 표시만 해 두고, 조합이 끝난 뒤 추가한다.
-    /// 입력기에 따라 확정 뒤에 진짜 Enter가 한 번 더 올 수 있다. 추가하면서 입력칸을 비우기 때문에
-    /// 두 번째는 빈 입력이 되어 무시된다.
-    /// </summary>
     private void InputBox_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.ImeProcessed)
-        {
-            _addAfterComposition = e.ImeProcessedKey == Key.Enter;
+        if (e.Key != Key.Down)
             return;
-        }
-
-        _addAfterComposition = false;
-        if (e.Key == Key.Enter)
-        {
-            e.Handled = true;
-            if (_isComposing)
-            {
-                _addAfterComposition = true;
-                AddWhenIdle();
-            }
-            else
-            {
-                AddTodo();
-            }
-        }
-        else if (e.Key == Key.Down)
-        {
-            e.Handled = true;
-            FocusRow(0);
-        }
+        e.Handled = true;
+        FocusRow(0);
     }
-
-    private void OnComposing(object sender, TextCompositionEventArgs e)
-    {
-        _isComposing = e.TextComposition.CompositionText.Length > 0;
-        UpdatePlaceholder();
-    }
-
-    private void OnComposed(object sender, TextCompositionEventArgs e)
-    {
-        _isComposing = false;
-        if (_addAfterComposition)
-            AddWhenIdle();
-    }
-
-    /// <summary>지금 처리 중인 입력이 TextBox에 모두 반영된 다음에 추가한다.</summary>
-    private void AddWhenIdle() => Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
-    {
-        if (_addAfterComposition)
-            AddTodo();
-    });
 
     private void AddTodo()
     {
-        _addAfterComposition = false;
         // 바인딩 대신 컨트롤의 값을 직접 읽는다. 조합 중인 글자는 바인딩에 늦게 전달될 수 있다.
         var text = InputBox.Text;
         if (string.IsNullOrWhiteSpace(text))
@@ -206,13 +230,19 @@ public partial class MainWindow : Window
     private void InputBox_TextChanged(object sender, TextChangedEventArgs e) => UpdatePlaceholder();
 
     private void UpdatePlaceholder() =>
-        Placeholder.Visibility = InputBox.Text.Length == 0 && !_isComposing ? Visibility.Visible : Visibility.Collapsed;
+        Placeholder.Visibility = InputBox.Text.Length == 0 && !_newTodoInput.IsComposing ? Visibility.Visible : Visibility.Collapsed;
 
     // ───────── 키보드 ─────────
 
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         IsKeyboardMode = true;
+
+        if (e.Key == Key.F2)
+        {
+            BeginTitleEdit();
+            e.Handled = true;
+        }
 
         // Alt와 함께 누른 키는 Key.System으로 오고 실제 키는 SystemKey에 있다.
         if (e.Key == Key.System)
@@ -250,6 +280,9 @@ public partial class MainWindow : Window
     protected override void OnPreviewMouseDown(MouseButtonEventArgs e)
     {
         IsKeyboardMode = false;
+        // 창의 빈 곳은 눌러도 포커스가 옮겨 가지 않으므로 직접 끝낸다.
+        if (!TitleBox.IsMouseOver)
+            EndTitleEdit(save: true);
         base.OnPreviewMouseDown(e);
     }
 
