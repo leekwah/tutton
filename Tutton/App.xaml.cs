@@ -36,7 +36,7 @@ public partial class App : Application
             return;
         }
 
-        var settings = new SettingsViewModel(store, new StartupRegistration());
+        var settings = new SettingsViewModel(store, new StartupRegistration(), (ColorSet[])FindResource("ColorSets"));
         _window = new MainWindow(new MainViewModel(store, new FontCatalog(), settings), store);
         _window.Closed += (_, _) => Shutdown(); // ShutdownMode가 OnExplicitShutdown이라 창이 닫혀도 저절로 끝나지 않는다.
         _tray = new TrayIcon(open: _window.ShowAndActivate, exit: ExitApp);

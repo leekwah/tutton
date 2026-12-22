@@ -28,7 +28,15 @@ public sealed class MainViewModel : ObservableObject
         _selectedFont = fontCatalog.Find(store.State.Font);
 
         foreach (var item in store.State.Items)
-            Items.Add(Track(new TodoItemViewModel(item.Text, item.IsDone)));
+            Items.Add(Track(new TodoItemViewModel(item.Text, item.IsDone, item.Color)));
+
+        settings.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(SettingsViewModel.ColorSet))
+                return;
+            foreach (var item in Items)
+                ApplyColor(item);
+        };
 
         AddCommand = new RelayCommand<string>(Add);
         DeleteCommand = new RelayCommand<TodoItemViewModel>(Delete);
@@ -110,12 +118,22 @@ public sealed class MainViewModel : ObservableObject
 
     private TodoItemViewModel Track(TodoItemViewModel item)
     {
+        ApplyColor(item);
         item.PropertyChanged += OnItemChanged;
         return item;
     }
 
-    private void OnItemChanged(object? sender, PropertyChangedEventArgs e) => SaveItems();
+    private void ApplyColor(TodoItemViewModel item) => item.Color = Settings.ColorSet.Find(item.ColorKey);
+
+    private void OnItemChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(TodoItemViewModel.ColorKey))
+            ApplyColor((TodoItemViewModel)sender!);
+        // Color처럼 저장된 값에서 계산되는 것이 바뀔 때는 저장하지 않는다.
+        if (e.PropertyName is nameof(TodoItemViewModel.IsDone) or nameof(TodoItemViewModel.ColorKey))
+            SaveItems();
+    }
 
     private void SaveItems() => _store.Update(s =>
-        s.Items = [.. Items.Select(i => new TodoItem { Text = i.Text, IsDone = i.IsDone })]);
+        s.Items = [.. Items.Select(i => new TodoItem { Text = i.Text, IsDone = i.IsDone, Color = i.ColorKey })]);
 }

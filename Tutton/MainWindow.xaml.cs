@@ -13,7 +13,7 @@ using Screen = System.Windows.Forms.Screen;
 
 namespace Tutton;
 
-/// <summary>창의 동작만 다룬다. 끌기, 숨기기, 위치, 키보드 포커스, 제목 고치기, 설정 화면.</summary>
+/// <summary>창의 동작만 다룬다. 끌기, 숨기기, 위치, 키보드 포커스, 제목 고치기, 색 고르는 창, 설정 화면.</summary>
 public partial class MainWindow : Window
 {
     private const double KeyboardMoveStep = 16;
@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     private readonly EnterInput _newTodoInput;
     private bool _movedByKeyboard;
     private Point _titlePressedAt;
+    private TodoItemViewModel? _coloringItem;
 
     public MainWindow(MainViewModel viewModel, StateStore store)
     {
@@ -73,6 +74,7 @@ public partial class MainWindow : Window
         if (AllowClose)
             return;
         FontPopup.IsOpen = false;
+        ColorPopup.IsOpen = false;
         if (_viewModel.Settings.AsksOnClose)
         {
             e.Cancel = true;
@@ -259,9 +261,15 @@ public partial class MainWindow : Window
     }
 
     private void SettingsButton_Unchecked(object sender, RoutedEventArgs e) =>
-        HintsButton.IsChecked = LicenseButton.IsChecked = false;
+        ColorsButton.IsChecked = HintsButton.IsChecked = LicenseButton.IsChecked = false;
 
     /// <summary>글꼴이 크면 펼친 칸이 창 아래로 넘칠 수 있으므로 보이는 곳까지 스크롤한다.</summary>
+    private void ColorsButton_Checked(object sender, RoutedEventArgs e)
+    {
+        ColorsPanel.UpdateLayout();
+        ColorsPanel.BringIntoView();
+    }
+
     private void HintsButton_Checked(object sender, RoutedEventArgs e)
     {
         HintsPanel.UpdateLayout();
@@ -395,6 +403,15 @@ public partial class MainWindow : Window
         if (index < 0)
             return;
 
+        // 키보드에서 우클릭에 해당하는 키. F10은 Alt처럼 Key.System으로 온다.
+        if (e.Key == Key.Apps
+            || (e.Key == Key.System && e.SystemKey == Key.F10 && Keyboard.Modifiers == ModifierKeys.Shift))
+        {
+            OpenColorPopup(index);
+            e.Handled = true;
+            return;
+        }
+
         switch (e.Key)
         {
             case Key.Up:
@@ -442,6 +459,76 @@ public partial class MainWindow : Window
         {
             InputBox.Focus();
         }
+    }
+
+    // ───────── 할 일 색 고르기 ─────────
+
+    private void TodoItems_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        var index = RowIndexOf(e.OriginalSource);
+        if (index < 0)
+            return;
+        OpenColorPopup(index);
+        e.Handled = true;
+    }
+
+    private void OpenColorPopup(int index)
+    {
+        if (TodoItems.ItemContainerGenerator.ContainerFromIndex(index) is not FrameworkElement row)
+            return;
+        FillColorPopup(_viewModel.Items[index]);
+        ColorPopup.PlacementTarget = row;
+        ColorPopup.HorizontalOffset = (row.ActualWidth - ColorPanel.Width) / 2;
+        ColorPopup.IsOpen = true;
+        ColorPanel.UpdateLayout(); // 버튼이 만들어져야 포커스를 줄 수 있다.
+        var current = ColorChoices.Items.Cast<ColorChoice>().FirstOrDefault(c => c.IsCurrent) ?? ColorChoices.Items[0];
+        if (ColorChoices.ItemContainerGenerator.ContainerFromItem(current) is ContentPresenter { } choice
+            && VisualTreeHelper.GetChildrenCount(choice) > 0
+            && VisualTreeHelper.GetChild(choice, 0) is Button button)
+            button.Focus();
+    }
+
+    private void FillColorPopup(TodoItemViewModel item)
+    {
+        _coloringItem = item;
+        TodoColor?[] colors = [null, .. _viewModel.Settings.ColorSet.Colors];
+        ColorChoices.ItemsSource = colors.Select(c => new ColorChoice(c, c == item.Color)).ToList();
+        ColorName.Text = item.Color?.Name ?? "";
+    }
+
+    private void ColorPanel_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (e.NewFocus is Button { DataContext: ColorChoice choice })
+            ColorName.Text = choice.Name;
+    }
+
+    /// <summary>MouseEnter가 아니라 MouseMove라서, 창이 커서 밑에 떴다는 이유만으로 고르던 색이 바뀌지 않는다.</summary>
+    private void ColorPanel_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (e.OriginalSource is FrameworkElement { TemplatedParent: Button { IsKeyboardFocused: false } button })
+            button.Focus();
+    }
+
+    private void ColorPanel_Click(object sender, RoutedEventArgs e)
+    {
+        if (_coloringItem is { } item && e.OriginalSource is Button { DataContext: ColorChoice choice })
+            item.ColorKey = choice.Color?.Key;
+        CloseColorPopup();
+    }
+
+    private void ColorPanel_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape)
+            return;
+        CloseColorPopup();
+        e.Handled = true;
+    }
+
+    private void CloseColorPopup()
+    {
+        ColorPopup.IsOpen = false;
+        if (_coloringItem is { } item)
+            FocusRow(_viewModel.Items.IndexOf(item));
     }
 
     // ───────── 글꼴 목록 ─────────

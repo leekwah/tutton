@@ -26,10 +26,19 @@ public sealed class AppState
 
     /// <summary>선택한 글꼴의 <c>FontOption.Key</c>. null이면 기본 글꼴.</summary>
     public string? Font { get; set; }
+
+    /// <summary>고른 색 조합의 <c>ColorSet.Key</c>. null이면 기본 조합.</summary>
+    public string? ColorSet { get; set; }
+
+    /// <summary>할 일 색 띠의 굵기(1~3). null이면 보통(2).</summary>
+    public int? LineWidth { get; set; }
 }
 
 public sealed class TodoItem
 {
     public string Text { get; set; } = "";
     public bool IsDone { get; set; }
+
+    /// <summary>색의 자리 이름(red, blue 등). 색이 없으면 null.</summary>
+    public string? Color { get; set; }
 }

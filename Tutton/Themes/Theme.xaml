@@ -1,6 +1,8 @@
 <!-- 색, 모서리, 그림자 값은 모두 여기에 모은다. 모양을 바꾸고 싶으면 이 파일만 고치면 된다. -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+                    xmlns:vm="clr-namespace:Tutton.ViewModels">
 
     <!-- 색 -->
     <Color x:Key="SurfaceColor">#F0F0F0</Color>
@@ -37,6 +39,61 @@
     <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="{StaticResource ScrollThumbHoverColor}" />
     <SolidColorBrush x:Key="ScrimBrush" Color="{StaticResource ScrimColor}" />
 
+    <!--
+        할 일 색 조합. 첫 번째가 기본이다. Line은 띠, Text는 글자와 체크 표시의 색이다.
+        Line은 출처의 값 그대로이고, Text는 바탕(SurfaceColor)과의 명도 대비가 4.5:1보다 낮은 것만 같은 계열로 진하게 했다.
+        Key는 data.json에 저장되므로 바꾸지 않는다.
+    -->
+    <x:Array x:Key="ColorSets" Type="{x:Type vm:ColorSet}">
+        <!-- https://github.com/catppuccin/palette (띠는 Frappé, 글자는 Latte) -->
+        <vm:ColorSet Key="catppuccin" Name="Catppuccin">
+            <vm:TodoColor Key="red" Name="빨강" Line="#E78284" Text="#D20F39" />
+            <vm:TodoColor Key="orange" Name="복숭아" Line="#EF9F76" Text="#BC4704" />
+            <vm:TodoColor Key="yellow" Name="노랑" Line="#E5C890" Text="#9B5F02" />
+            <vm:TodoColor Key="green" Name="초록" Line="#A6D189" Text="#217E01" />
+            <vm:TodoColor Key="blue" Name="파랑" Line="#8CAAEE" Text="#1961F0" />
+            <vm:TodoColor Key="purple" Name="연보라" Line="#CA9EE6" Text="#8839EF" />
+        </vm:ColorSet>
+        <!-- https://github.com/yeun/open-color (띠는 4~6단계, 글자는 9단계) -->
+        <vm:ColorSet Key="opencolor" Name="Open Color">
+            <vm:TodoColor Key="red" Name="빨강" Line="#FF6B6B" Text="#C92A2A" />
+            <vm:TodoColor Key="orange" Name="주황" Line="#FF922B" Text="#C53D02" />
+            <vm:TodoColor Key="yellow" Name="노랑" Line="#FAB005" Text="#A95602" />
+            <vm:TodoColor Key="green" Name="초록" Line="#40C057" Text="#197D32" />
+            <vm:TodoColor Key="blue" Name="파랑" Line="#339AF0" Text="#1864AB" />
+            <vm:TodoColor Key="purple" Name="보라" Line="#9775FA" Text="#5F3DC4" />
+        </vm:ColorSet>
+        <!-- https://stephango.com/flexoki (띠는 400, 글자는 600과 700) -->
+        <vm:ColorSet Key="flexoki" Name="Flexoki">
+            <vm:TodoColor Key="red" Name="빨강" Line="#D14D41" Text="#AF3029" />
+            <vm:TodoColor Key="orange" Name="주황" Line="#DA702C" Text="#9D4310" />
+            <vm:TodoColor Key="yellow" Name="노랑" Line="#D0A215" Text="#896702" />
+            <vm:TodoColor Key="green" Name="초록" Line="#879A39" Text="#536907" />
+            <vm:TodoColor Key="blue" Name="파랑" Line="#4385BE" Text="#205EA6" />
+            <vm:TodoColor Key="purple" Name="보라" Line="#8B7EC8" Text="#5E409D" />
+        </vm:ColorSet>
+        <!-- https://github.com/rose-pine/palette (띠는 Moon, 글자는 Dawn) -->
+        <vm:ColorSet Key="rosepine" Name="Rosé Pine">
+            <vm:TodoColor Key="red" Name="진분홍" Line="#EB6F92" Text="#A3546B" />
+            <vm:TodoColor Key="orange" Name="장미" Line="#EA9A97" Text="#A55553" />
+            <vm:TodoColor Key="yellow" Name="금색" Line="#F6C177" Text="#996001" />
+            <vm:TodoColor Key="green" Name="물거품" Line="#9CCFD8" Text="#377580" />
+            <vm:TodoColor Key="blue" Name="솔잎" Line="#3E8FB0" Text="#286983" />
+            <vm:TodoColor Key="purple" Name="붓꽃" Line="#C4A7E7" Text="#796391" />
+        </vm:ColorSet>
+        <!-- https://github.com/radix-ui/colors (띠는 8단계, 글자는 11단계) -->
+        <vm:ColorSet Key="radix" Name="Radix Colors">
+            <vm:TodoColor Key="red" Name="빨강" Line="#EB8E90" Text="#CE2C31" />
+            <vm:TodoColor Key="orange" Name="주황" Line="#EC9455" Text="#BB4700" />
+            <vm:TodoColor Key="yellow" Name="노랑" Line="#E2A336" Text="#9F5D00" />
+            <vm:TodoColor Key="green" Name="초록" Line="#65BA74" Text="#297C3A" />
+            <vm:TodoColor Key="blue" Name="파랑" Line="#5EB1EF" Text="#0C6EC4" />
+            <vm:TodoColor Key="purple" Name="보라" Line="#AA99EC" Text="#6550B9" />
+        </vm:ColorSet>
+    </x:Array>
+    <!-- 완료한 할 일의 띠를 옅게 하는 정도 -->
+    <sys:Double x:Key="DoneLineOpacity">0.5</sys:Double>
+
     <!-- 모서리와 테두리 -->
     <CornerRadius x:Key="WindowRadius">26</CornerRadius>
     <CornerRadius x:Key="ItemRadius">21</CornerRadius>
@@ -45,6 +102,8 @@
     <CornerRadius x:Key="FocusRadius">18</CornerRadius>
     <CornerRadius x:Key="ItemFocusRadius">25</CornerRadius>
     <CornerRadius x:Key="MenuItemRadius">17</CornerRadius>
+    <CornerRadius x:Key="SwatchRadius">13</CornerRadius>
+    <CornerRadius x:Key="SwatchFocusRadius">17</CornerRadius>
     <CornerRadius x:Key="ScrollRadius">3</CornerRadius>
     <Thickness x:Key="EdgeThickness">2</Thickness>
 

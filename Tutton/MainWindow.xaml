@@ -26,20 +26,21 @@
         <!--
             기본 Strikethrough는 글꼴 파일에 적힌 높이를 쓰는데, 푸어스토리는 그 값이 글자 위쪽이다.
             글꼴과 상관없이 글자 가운데를 지나도록 기준선에서 글자 크기의 0.27배 위에 직접 긋는다.
+            Pen을 정하지 않으면 1픽셀 두께에 글자와 같은 색이 된다.
         -->
         <TextDecorationCollection x:Key="DoneStrike">
             <TextDecoration Location="Baseline" PenOffset="-0.27" PenOffsetUnit="FontRenderingEmSize"
-                            PenThicknessUnit="Pixel">
-                <TextDecoration.Pen>
-                    <Pen Brush="{StaticResource DoneTextBrush}" Thickness="1" />
-                </TextDecoration.Pen>
-            </TextDecoration>
+                            PenThicknessUnit="Pixel" />
         </TextDecorationCollection>
 
         <DataTemplate x:Key="TodoItemTemplate" DataType="{x:Type vm:TodoItemViewModel}">
             <Grid x:Name="Row" MinHeight="42" Margin="0,0,0,10">
                 <Border Style="{StaticResource RaisedShadowLayer}" />
-                <Border Style="{StaticResource RaisedSurface}" />
+                <Border x:Name="Surface" Style="{StaticResource RaisedSurface}" />
+                <!-- 고른 색의 띠. 굵기가 바뀌어도 글자가 움직이지 않도록 내용과 겹쳐 둔다. -->
+                <Border x:Name="ColorLine" Visibility="Collapsed" IsHitTestVisible="False" CornerRadius="{StaticResource ItemRadius}"
+                        BorderBrush="{Binding Color.Line}"
+                        BorderThickness="{Binding DataContext.Settings.LineThickness, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
                 <Grid Margin="11,6,8,6">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -47,12 +48,15 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <CheckBox x:Name="Check" Style="{StaticResource TodoCheckBox}" VerticalAlignment="Center"
-                              IsChecked="{Binding IsDone}" AutomationProperties.Name="{Binding Text}" />
+                              IsChecked="{Binding IsDone}" AutomationProperties.Name="{Binding AccessibleName}" />
                     <TextBlock x:Name="Label" Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center"
                                Text="{Binding Text}" TextWrapping="Wrap">
-                        <!-- 애니메이션이 바꿀 브러시라서 공유 리소스 대신 항목마다 따로 만든다. -->
+                        <!--
+                            애니메이션이 바꿀 브러시라서 공유 리소스 대신 항목마다 따로 만든다.
+                            색이 있는 할 일은 아래 HasColor 트리거가 브러시를 통째로 바꿔서 이 애니메이션의 영향을 받지 않는다.
+                        -->
                         <TextBlock.Foreground>
-                            <SolidColorBrush Color="{StaticResource TextColor}" />
+                            <SolidColorBrush x:Name="LabelBrush" Color="{StaticResource TextColor}" />
                         </TextBlock.Foreground>
                     </TextBlock>
                     <Button x:Name="Delete" Grid.Column="2" Style="{StaticResource DeleteButton}" Opacity="0"
@@ -65,24 +69,29 @@
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding IsDone}" Value="True">
                     <Setter TargetName="Label" Property="TextDecorations" Value="{StaticResource DoneStrike}" />
+                    <Setter TargetName="ColorLine" Property="Opacity" Value="{StaticResource DoneLineOpacity}" />
                     <DataTrigger.EnterActions>
                         <BeginStoryboard>
                             <Storyboard>
-                                <ColorAnimation Storyboard.TargetName="Label" Duration="0:0:0.15"
-                                                Storyboard.TargetProperty="(TextBlock.Foreground).(SolidColorBrush.Color)"
-                                                To="{StaticResource DoneTextColor}" />
+                                <ColorAnimation Storyboard.TargetName="LabelBrush" Duration="0:0:0.15"
+                                                Storyboard.TargetProperty="Color" To="{StaticResource DoneTextColor}" />
                             </Storyboard>
                         </BeginStoryboard>
                     </DataTrigger.EnterActions>
                     <DataTrigger.ExitActions>
                         <BeginStoryboard>
                             <Storyboard>
-                                <ColorAnimation Storyboard.TargetName="Label" Duration="0:0:0.15"
-                                                Storyboard.TargetProperty="(TextBlock.Foreground).(SolidColorBrush.Color)"
-                                                To="{StaticResource TextColor}" />
+                                <ColorAnimation Storyboard.TargetName="LabelBrush" Duration="0:0:0.15"
+                                                Storyboard.TargetProperty="Color" To="{StaticResource TextColor}" />
                             </Storyboard>
                         </BeginStoryboard>
                     </DataTrigger.ExitActions>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding HasColor}" Value="True">
+                    <Setter TargetName="ColorLine" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="Surface" Property="BorderBrush" Value="{StaticResource SurfaceBrush}" />
+                    <Setter TargetName="Label" Property="Foreground" Value="{Binding Color.Text}" />
+                    <Setter TargetName="Check" Property="Foreground" Value="{Binding Color.Text}" />
                 </DataTrigger>
                 <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
                     <Setter TargetName="Delete" Property="Opacity" Value="1" />
@@ -171,7 +180,8 @@
                             <ScrollViewer x:Name="ListScroll" Style="{StaticResource ThinScrollViewer}">
                                 <ItemsControl x:Name="TodoItems" ItemsSource="{Binding Items}" ItemTemplate="{StaticResource TodoItemTemplate}"
                                               Margin="14,7,14,6" Focusable="False"
-                                              PreviewKeyDown="TodoItems_PreviewKeyDown" ButtonBase.Click="TodoItems_Click" />
+                                              PreviewKeyDown="TodoItems_PreviewKeyDown" ButtonBase.Click="TodoItems_Click"
+                                              MouseRightButtonUp="TodoItems_MouseRightButtonUp" />
                             </ScrollViewer>
                             <TextBlock Text="{Binding Settings.EmptyHint}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="20,0,20,24" TextWrapping="Wrap" TextAlignment="Center"
                                        IsHitTestVisible="False" Foreground="{StaticResource DoneTextBrush}">
@@ -230,6 +240,40 @@
                                                    TextTrimming="CharacterEllipsis" Foreground="{StaticResource DoneTextBrush}" />
                                     </DockPanel>
                                 </ToggleButton>
+                                <ToggleButton x:Name="ColorsButton" Style="{StaticResource SettingExpander}" Margin="0,10,0,0"
+                                              AutomationProperties.Name="할 일 색" Checked="ColorsButton_Checked">
+                                    <DockPanel>
+                                        <TextBlock Text="할 일 색" />
+                                        <TextBlock Text="{Binding Settings.ColorSet.Name}" Margin="12,0,0,0" TextAlignment="Right"
+                                                   TextTrimming="CharacterEllipsis" Foreground="{StaticResource DoneTextBrush}" />
+                                    </DockPanel>
+                                </ToggleButton>
+                                <StackPanel x:Name="ColorsPanel">
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsChecked, ElementName=ColorsButton}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Style>
+                                    <TextBlock Text="색 조합" Margin="6,7,6,3" Foreground="{StaticResource DoneTextBrush}" />
+                                    <ListBox x:Name="ColorSetList" Style="{StaticResource PlainList}" ItemContainerStyle="{StaticResource ColorSetItem}"
+                                             AutomationProperties.Name="색 조합"
+                                             ItemsSource="{Binding Settings.ColorSets}" SelectedItem="{Binding Settings.ColorSet}" />
+                                    <TextBlock Text="선 굵기" Margin="6,7,6,3" Foreground="{StaticResource DoneTextBrush}" />
+                                    <ListBox x:Name="LineWidthList" Style="{StaticResource PlainList}" ItemContainerStyle="{StaticResource LineWidthItem}"
+                                             Margin="-4,0,-4,4" AutomationProperties.Name="선 굵기"
+                                             ItemsSource="{Binding Settings.LineWidths}" SelectedItem="{Binding Settings.LineWidth}">
+                                        <ListBox.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <UniformGrid Rows="1" />
+                                            </ItemsPanelTemplate>
+                                        </ListBox.ItemsPanel>
+                                    </ListBox>
+                                </StackPanel>
                                 <ToggleButton x:Name="HintsButton" Style="{StaticResource SettingExpander}" Margin="0,10,0,0"
                                               Checked="HintsButton_Checked">
                                     <TextBlock Text="문구 설정" />
@@ -288,6 +332,34 @@
                 </Border>
             </Grid>
         </Grid>
+
+        <!-- 할 일을 우클릭하거나 Shift+F10을 누르면 그 줄 아래에 뜨는 색 고르는 창. 방향키로 옮기고 Enter로 고른다. -->
+        <Popup x:Name="ColorPopup" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" VerticalOffset="-5">
+            <Grid x:Name="ColorPanel" Margin="14" Width="266" PreviewKeyDown="ColorPanel_PreviewKeyDown"
+                  ButtonBase.Click="ColorPanel_Click" GotKeyboardFocus="ColorPanel_GotKeyboardFocus"
+                  MouseMove="ColorPanel_MouseMove">
+                <Border Background="{StaticResource SurfaceBrush}" CornerRadius="{StaticResource ItemRadius}"
+                        Effect="{StaticResource MenuShadow}" />
+                <Border Style="{StaticResource RaisedSurface}">
+                    <StackPanel Margin="10,10,10,6" RenderOptions.ClearTypeHint="Enabled">
+                        <ItemsControl x:Name="ColorChoices" Focusable="False"
+                                      KeyboardNavigation.DirectionalNavigation="Cycle" KeyboardNavigation.TabNavigation="Cycle">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Rows="1" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:ColorChoice}">
+                                    <Button Style="{StaticResource SwatchButton}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock x:Name="ColorName" Margin="0,7,0,0" TextAlignment="Center" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Popup>
 
         <!-- 설정 화면의 글꼴 줄 바로 아래에 같은 너비로 펼친다. 화면 아래에 자리가 없으면 WPF가 줄 위로 뒤집는다. -->
         <Popup x:Name="FontPopup" Placement="Bottom" PlacementTarget="{Binding ElementName=FontButton}"

@@ -1,5 +1,6 @@
 using System.IO;
 using System.Security;
+using System.Windows;
 using Tutton.Services;
 
 namespace Tutton.ViewModels;
@@ -15,14 +16,19 @@ public sealed class SettingsViewModel : ObservableObject
     private bool _runsAtStartup;
     private string _inputHint;
     private string _emptyHint;
+    private ColorSet _colorSet;
+    private LineWidthOption _lineWidth;
 
-    public SettingsViewModel(StateStore store, StartupRegistration startup)
+    public SettingsViewModel(StateStore store, StartupRegistration startup, IReadOnlyList<ColorSet> colorSets)
     {
         _store = store;
         _startup = startup;
         _runsAtStartup = startup.IsEnabled;
         _inputHint = OrDefault(store.State.InputHint, DefaultInputHint);
         _emptyHint = OrDefault(store.State.EmptyHint, DefaultEmptyHint);
+        ColorSets = colorSets;
+        _colorSet = colorSets.FirstOrDefault(s => s.Key == store.State.ColorSet) ?? colorSets[0];
+        _lineWidth = LineWidths.FirstOrDefault(w => w.Width == store.State.LineWidth) ?? LineWidths[1];
     }
 
     public event Action<Exception>? StartupChangeFailed;
@@ -100,7 +106,36 @@ public sealed class SettingsViewModel : ObservableObject
         }
     }
 
-    /// <summary>앱에 들어 있는 글꼴과 .NET의 라이선스 전문.</summary>
+    public IReadOnlyList<ColorSet> ColorSets { get; }
+
+    /// <summary>할 일에 쓰는 색 조합. 바꾸면 이미 색을 고른 할 일도 새 조합의 같은 자리 색이 된다.</summary>
+    public ColorSet ColorSet
+    {
+        get => _colorSet;
+        set
+        {
+            if (value is not null && Set(ref _colorSet, value))
+                _store.Update(s => s.ColorSet = value.Key);
+        }
+    }
+
+    public IReadOnlyList<LineWidthOption> LineWidths { get; } = [new(1, "얇게"), new(2, "보통"), new(3, "굵게")];
+
+    public LineWidthOption LineWidth
+    {
+        get => _lineWidth;
+        set
+        {
+            if (value is null || !Set(ref _lineWidth, value))
+                return;
+            OnPropertyChanged(nameof(LineThickness));
+            _store.Update(s => s.LineWidth = value.Width);
+        }
+    }
+
+    public Thickness LineThickness => new(_lineWidth.Width);
+
+    /// <summary>앱에 들어 있는 글꼴, 색 조합, .NET의 라이선스 전문.</summary>
     public string LicenseText { get; } = LicenseNotices.Load();
 
     private static string OrDefault(string? text, string fallback) =>

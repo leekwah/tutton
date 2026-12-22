@@ -29,8 +29,9 @@ dotnet publish Tutton -p:PublishProfile=SingleFile
 - **X를 눌러도 트레이에 남기기:** X나 Alt+F4를 처음 누르면 트레이로 숨길지 종료할지 한 번 묻고, 고른 것을 저장합니다. 여기서 바꿀 수 있습니다.
 - **작업표시줄에 아이콘 보이기:** 기본값은 꺼짐. 켜면 창이 보이는 동안 작업표시줄에도 나오고, 트레이로 숨기면 함께 사라집니다.
 - **글꼴:** 포함한 글꼴과 PC에 설치된 글꼴 중에서 고릅니다.
+- **할 일 색:** 누르면 펼쳐집니다. 색 조합 다섯 가지와 띠의 굵기(얇게 1px, 보통 2px, 굵게 3px)를 고릅니다. 조합을 바꾸면 이미 색을 고른 할 일도 새 조합의 같은 자리 색으로 바뀝니다.
 - **문구 설정:** 누르면 펼쳐집니다. 입력칸의 안내 문구와 할 일이 없을 때의 문구. 비우면 기본 문구로 돌아갑니다.
-- **라이선스:** 앱에 들어 있는 글꼴과 .NET의 라이선스 전문을 보여 줍니다.
+- **라이선스:** 앱에 들어 있는 글꼴, 색 조합, .NET의 라이선스 전문을 보여 줍니다.
 
 ## 단축키
 
@@ -41,6 +42,7 @@ dotnet publish Tutton -p:PublishProfile=SingleFile
 | ↑ ↓ | 입력칸과 할 일 사이 이동 |
 | Space | 완료 표시, 버튼 누르기 |
 | Delete | 선택한 할 일 삭제 |
+| Shift+F10 / 메뉴 키 | 선택한 할 일의 색 고르기 (← → 이동, Enter 선택, Esc 취소). 할 일을 우클릭해도 된다 |
 | F2 | 제목 고치기 (Enter 저장, Esc 취소). 제목을 클릭해도 된다 |
 | Esc | 설정 화면에서 할 일로 돌아가기 |
 | Alt+방향키 | 창 옮기기 |
@@ -52,7 +54,7 @@ dotnet publish Tutton -p:PublishProfile=SingleFile
 Tutton.sln
 Tutton/
 ├─ App.xaml(.cs)          앱의 수명: 단일 실행, 트레이, 종료
-├─ MainWindow.xaml(.cs)   화면과 창 동작: 끌기, 숨기기, 위치, 포커스, 제목 고치기
+├─ MainWindow.xaml(.cs)   화면과 창 동작: 끌기, 숨기기, 위치, 포커스, 제목 고치기, 색 고르기
 ├─ ViewModels/            할 일 데이터와 명령. 창을 알지 못함
 ├─ Models/AppState.cs     data.json에 저장되는 모양
 ├─ Services/
@@ -70,7 +72,7 @@ Tutton/
 │  ├─ Theme.xaml          색, 모서리, 그림자 값은 모두 여기
 │  └─ Styles.xaml         컨트롤 템플릿
 ├─ Properties/PublishProfiles/  배포용 exe 설정
-└─ Assets/                글꼴(Fonts), .NET 라이선스(Licenses), 아이콘
+└─ Assets/                글꼴(Fonts), 색 조합과 .NET 라이선스(Licenses), 아이콘
 ```
 
 ## 핵심 코드가 이렇게 된 이유
@@ -96,6 +98,21 @@ X 버튼과 Alt+F4가 모두 `OnClosing`을 지나므로 여기서만 묻기, �
 **취소선을 직접 긋는다** (`MainWindow.xaml`의 `DoneStrike`)
 기본 취소선은 글꼴 파일에 적힌 높이를 쓰는데, 포함한 글꼴들은 그 값이 글자 위쪽입니다. 기준선에서 글자 크기에 비례해 올린 위치에 그어 글꼴이 바뀌어도 가운데를 지나게 했습니다.
 
+**할 일에는 색 값이 아니라 자리 이름을 저장한다** (`ViewModels/ColorSet.cs`)
+`data.json`에는 `#E78284` 대신 `red`를 적습니다. 모든 색 조합이 같은 여섯 자리(red, orange, yellow, green, blue, purple)를 가지므로, 조합을 바꾸면 `MainViewModel`이 각 할 일의 실제 색만 다시 찾아 줍니다. 색 값은 `Theme.xaml`의 `ColorSets`에 모여 있습니다.
+
+## 할 일 색 조합
+
+| 이름 | 띠 | 글자와 체크 | 진하게 바꾼 글자색 |
+| --- | --- | --- | --- |
+| [Catppuccin](https://github.com/catppuccin/palette)(기본값) | Frappé | Latte | 4개 |
+| [Open Color](https://github.com/yeun/open-color) | 4~6단계 | 9단계 | 3개 |
+| [Flexoki](https://stephango.com/flexoki) | 400 | 600, 700 | 1개 |
+| [Rosé Pine](https://github.com/rose-pine/palette) | Moon | Dawn | 5개 |
+| [Radix Colors](https://github.com/radix-ui/colors) | 8단계 | 11단계 | 4개 |
+
+모두 MIT 라이선스이고 전문은 `Tutton/Assets/Licenses/ColorSets.txt`에 있습니다. 띠는 출처의 값 그대로이고, 글자색은 바탕과의 명도 대비가 4.5:1보다 낮은 것만 같은 계열로 진하게 했습니다.
+
 ## 글꼴
 
 글꼴 파일은 `Tutton/Assets/Fonts/`에 이미 들어 있습니다. 모두 SIL Open Font License 1.1이라 앱에 포함해 배포할 수 있고, 라이선스 전문(`OFL-*.txt`)은 exe 안에 들어가 설정 화면의 "라이선스"에서 볼 수 있습니다. 글꼴 파일(`.ttf`)을 지워도 빌드되며 맑은 고딕으로 표시됩니다.
@@ -118,6 +135,7 @@ X 버튼과 Alt+F4가 모두 `OnClosing`을 지나므로 여기서만 묻기, �
 - [ ] 창 그림자가 부드럽고 글자가 또렷하다 (배율 100%, 125%, 150%)
 - [ ] 마우스로 눌렀을 때는 포커스 테두리가 없고, Tab으로 옮기면 보인다
 - [ ] 완료할 때 글자색이 부드럽게 옅어진다
+- [ ] 할 일을 우클릭하면 그 아래에 색 창이 뜨고, 바깥을 누르면 닫힌다
 - [ ] 핀을 켜면 다른 창 위에 남고, 끄면 가려진다
 - [ ] 설정에서 켜지 않으면 창이 떠 있어도 작업표시줄에는 나오지 않고, "트레이로 숨기기"를 고르면 X와 Alt+F4로 숨긴 뒤 트레이 아이콘으로 다시 열린다
 - [ ] 숨긴 상태에서 앱을 다시 실행하면 기존 창이 맨 앞으로 나온다

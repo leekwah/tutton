@@ -134,6 +134,8 @@
     <Style x:Key="TodoCheckBox" TargetType="CheckBox">
         <Setter Property="Width" Value="24" />
         <Setter Property="Height" Value="24" />
+        <!-- 체크 표시의 색. 할 일에 색이 있으면 그 색으로 바뀐다. -->
+        <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
         <Setter Property="Template">
             <Setter.Value>
@@ -142,6 +144,7 @@
                         <c:InsetSurface Style="{StaticResource InsetBase}" Fill="{StaticResource CheckBoxBrush}"
                                         CornerRadius="{StaticResource CheckRadius}" />
                         <Path x:Name="Mark" Style="{StaticResource IconPath}" StrokeThickness="2.4" Visibility="Collapsed"
+                              Stroke="{TemplateBinding Foreground}"
                               Data="M0,4 L3.4,7.4 L9.8,0" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -405,6 +408,124 @@
                                   CanContentScroll="{TemplateBinding ScrollViewer.CanContentScroll}">
                         <ItemsPresenter />
                     </ScrollViewer>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 스크롤 없이 항목만 늘어놓는 목록. 바깥 설정 화면이 스크롤을 맡는다. -->
+    <Style x:Key="PlainList" TargetType="ListBox">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBox">
+                    <ItemsPresenter />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 색 조합 한 줄: 이름, 여섯 색, 고른 표시 -->
+    <Style x:Key="ColorSetItem" TargetType="ListBoxItem">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource MenuItemFocusRing}" />
+        <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="Row" Height="34" Padding="12,0,10,0" Background="Transparent"
+                            CornerRadius="{StaticResource MenuItemRadius}">
+                        <DockPanel>
+                            <Path x:Name="Mark" DockPanel.Dock="Right" Style="{StaticResource IconPath}" StrokeThickness="2.4"
+                                  Data="M0,4 L3.4,7.4 L9.8,0" VerticalAlignment="Center" Margin="8,0,0,0" Visibility="Hidden" />
+                            <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Colors}" Focusable="False" VerticalAlignment="Center">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Ellipse Width="12" Height="12" Margin="4,0,0,0" Fill="{Binding Line}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="{Binding Name}" Foreground="{StaticResource TextBrush}" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Row" Property="Background" Value="{StaticResource HoverBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 선 굵기 한 칸. 고른 칸은 안으로 들어간다. -->
+    <Style x:Key="LineWidthItem" TargetType="ListBoxItem">
+        <Setter Property="Margin" Value="4,0" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource ItemFocusRing}" />
+        <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Grid MinHeight="48">
+                        <Grid x:Name="Raised">
+                            <Border Style="{StaticResource RaisedShadowLayer}" />
+                            <Border Style="{StaticResource RaisedSurface}" />
+                        </Grid>
+                        <c:InsetSurface x:Name="Inset" Style="{StaticResource InsetBase}" Visibility="Collapsed"
+                                        CornerRadius="{StaticResource ItemRadius}"
+                                        Stroke="{StaticResource EdgeBrush}" StrokeThickness="2" />
+                        <StackPanel VerticalAlignment="Center" Margin="0,5">
+                            <Border Width="44" Height="{Binding Width}" Background="{StaticResource AccentBrush}" />
+                            <TextBlock Text="{Binding Name}" Margin="0,4,0,0" HorizontalAlignment="Center" Foreground="{StaticResource TextBrush}" />
+                        </StackPanel>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Raised" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="Inset" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 색 고르는 창의 동그라미. 마우스를 올려도 포커스가 오므로 테두리 하나로 지금 고르는 색을 보여 준다. -->
+    <Style x:Key="SwatchButton" TargetType="Button">
+        <Setter Property="Width" Value="26" />
+        <Setter Property="Height" Value="26" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <Border x:Name="Ring" Margin="-4" BorderBrush="{StaticResource AccentBrush}" BorderThickness="2"
+                                CornerRadius="{StaticResource SwatchFocusRadius}" Visibility="Collapsed" />
+                        <Border x:Name="Face" Background="{Binding Color.Line}" CornerRadius="{StaticResource SwatchRadius}" />
+                        <Path x:Name="Mark" Style="{StaticResource IconPath}" StrokeThickness="2.4" Visibility="Collapsed"
+                              Data="M0,4 L3.4,7.4 L9.8,0" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Color}" Value="{x:Null}">
+                            <Setter TargetName="Face" Property="Background" Value="{StaticResource SurfaceBrush}" />
+                            <Setter TargetName="Face" Property="BorderBrush" Value="{StaticResource ScrollThumbHoverBrush}" />
+                            <Setter TargetName="Face" Property="BorderThickness" Value="1.5" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                            <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

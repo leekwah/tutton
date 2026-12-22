@@ -11,6 +11,7 @@ public static class LicenseNotices
         ("푸어스토리 (Poor Story)", "Fonts/OFL-PoorStory.txt"),
         ("하이멜로디 (Hi Melody)", "Fonts/OFL-HiMelody.txt"),
         ("개구 (Gaegu)", "Fonts/OFL-Gaegu.txt"),
+        ("할 일 색 조합", "Licenses/ColorSets.txt"),
         (".NET", "Licenses/DotNet-LICENSE.txt"),
         (".NET에 포함된 다른 소프트웨어", "Licenses/DotNet-ThirdPartyNotices.txt"),
     ];
