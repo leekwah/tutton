@@ -28,7 +28,7 @@ public partial class App : Application
         StateStore store;
         try
         {
-            store = StateStore.Load(StateStore.DefaultPath, StateStore.OldPath);
+            store = StateStore.Load(StateStore.DefaultPath);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

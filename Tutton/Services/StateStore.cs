@@ -25,13 +25,8 @@ public sealed class StateStore
         BackupPath = backupPath;
     }
 
-    public static string DefaultPath => InAppData("Tutton");
-
-    /// <summary>0.0.1까지 쓰던 자리.</summary>
-    public static string OldPath => InAppData("TodoList");
-
-    private static string InAppData(string folder) => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), folder, "data.json");
+    public static string DefaultPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Tutton", "data.json");
 
     public AppState State { get; }
 
@@ -45,17 +40,9 @@ public sealed class StateStore
     /// 파일이 잠겼거나 권한이 없는 경우는 손상이 아니므로 예외를 그대로 던진다.
     /// 그때 빈 목록으로 시작하면 다음 저장이 멀쩡한 파일을 덮어쓴다.
     /// </summary>
-    /// <param name="oldPath">예전에 저장하던 자리. <paramref name="path"/>에 아직 파일이 없을 때만 여기 것을 가져온다.</param>
-    public static StateStore Load(string path, string? oldPath = null)
+    public static StateStore Load(string path)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        if (oldPath is not null && !File.Exists(path) && File.Exists(oldPath))
-        {
-            // 옮기지 않고 복사한다. 무엇이 잘못되어도 원본이 남고, 이전 버전으로 돌아가도 켜진다.
-            // 읽지 못하면 예외가 그대로 나가 앱이 시작하지 않는다. 빈 목록으로 시작하면 다음부터는 가져오지 않게 된다.
-            var old = Retry(() => File.ReadAllBytes(oldPath));
-            Retry(() => { WriteSafely(path, stream => stream.Write(old)); return true; });
-        }
         if (!File.Exists(path))
             return new StateStore(path, new AppState(), null);
 
@@ -95,20 +82,18 @@ public sealed class StateStore
         }
     }
 
-    private void Write() => WriteSafely(_path, stream => JsonSerializer.Serialize(stream, State, Options));
-
-    private static void WriteSafely(string path, Action<Stream> write)
+    private void Write()
     {
         // 1. 같은 폴더의 임시 파일에 끝까지 쓰고 디스크까지 내린다.
         // 2. 완성된 파일로 이름만 바꾼다. 같은 볼륨에서의 이름 바꾸기라 도중에 꺼져도
         //    data.json은 이전 내용이거나 새 내용이지, 반쯤 쓰인 상태가 되지 않는다.
-        var temp = path + ".tmp";
+        var temp = _path + ".tmp";
         using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
         {
-            write(stream);
+            JsonSerializer.Serialize(stream, State, Options);
             stream.Flush(flushToDisk: true);
         }
-        File.Move(temp, path, overwrite: true);
+        File.Move(temp, _path, overwrite: true);
     }
 
     /// <summary>백신이나 백업 프로그램이 파일을 잠깐 잡고 있는 경우를 넘긴다.</summary>
