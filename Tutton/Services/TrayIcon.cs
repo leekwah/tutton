@@ -9,7 +9,8 @@ public sealed class TrayIcon : IDisposable
     private readonly Forms.ContextMenuStrip _menu = new();
     private readonly System.Drawing.Icon _image;
 
-    public TrayIcon(Action open, Action checkUpdate, Action exit)
+    /// <param name="isTransparent">창이 비치는 중인지. 메뉴를 열 때마다 물어본다.</param>
+    public TrayIcon(Action open, Func<bool> isTransparent, Action resetTransparency, Action checkUpdate, Action exit)
     {
         using (var stream = System.Windows.Application.GetResourceStream(
                    new Uri("pack://application:,,,/Assets/app.ico")).Stream)
@@ -18,6 +19,8 @@ public sealed class TrayIcon : IDisposable
         }
 
         _menu.Items.Add("열기", null, (_, _) => open());
+        var reset = _menu.Items.Add("투명도 되돌리기", null, (_, _) => resetTransparency());
+        _menu.Opening += (_, _) => reset.Visible = isTransparent(); // 되돌릴 것이 없으면 메뉴에 두지 않는다.
         _menu.Items.Add("업데이트 확인", null, (_, _) => checkUpdate());
         _menu.Items.Add("종료", null, (_, _) => exit());
 

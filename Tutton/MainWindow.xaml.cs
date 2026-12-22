@@ -629,6 +629,15 @@ public partial class MainWindow : Window
         _viewModel.Settings.SaveTransparency();
     }
 
+    /// <summary>트레이 메뉴의 "투명도 되돌리기". 창이 너무 옅어서 설정을 찾기 어려울 때 쓰므로, 되돌린 창을 앞으로 가져온다.</summary>
+    public void ResetTransparency()
+    {
+        _viewModel.Settings.Transparency = 0;
+        _transparencySaveTimer.Stop();
+        _viewModel.Settings.SaveTransparency();
+        ShowAndActivate();
+    }
+
     /// <summary>
     /// 손잡이가 아닌 곳을 누르면 Slider가 손잡이를 그 자리로 옮기고 끝낸다.
     /// 이어서 손잡이도 눌린 것으로 해 주어, 놓지 않고 그대로 끌 수 있게 한다.
