@@ -3,7 +3,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <!-- 앱의 버전은 여기에서만 정한다. 공개할 때 태그를 "v" + 이 값으로 붙인다. -->
-    <Version>1.0.0</Version>
+    <Version>0.0.1</Version>
     <TargetFramework>net10.0-windows</TargetFramework>
     <RootNamespace>Tutton</RootNamespace>
     <Nullable>enable</Nullable>
