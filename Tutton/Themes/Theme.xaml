@@ -104,6 +104,9 @@
     <CornerRadius x:Key="MenuItemRadius">17</CornerRadius>
     <CornerRadius x:Key="SwatchRadius">13</CornerRadius>
     <CornerRadius x:Key="SwatchFocusRadius">17</CornerRadius>
+    <CornerRadius x:Key="FilterDotRadius">7</CornerRadius>
+    <CornerRadius x:Key="FilterRingRadius">11</CornerRadius>
+    <CornerRadius x:Key="PadFocusRadius">14</CornerRadius>
     <CornerRadius x:Key="ScrollRadius">3</CornerRadius>
     <Thickness x:Key="EdgeThickness">2</Thickness>
 

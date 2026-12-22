@@ -1,6 +1,7 @@
 using System.IO;
 using System.Security;
 using System.Windows;
+using System.Windows.Media;
 using Tutton.Services;
 
 namespace Tutton.ViewModels;
@@ -18,9 +19,15 @@ public sealed class SettingsViewModel : ObservableObject
     private string _emptyHint;
     private ColorSet _colorSet;
     private LineWidthOption _lineWidth;
+    private readonly Color _surface;
+    private readonly List<string> _myColors;
+    private readonly Dictionary<string, TodoColor> _madeColors = [];
 
-    public SettingsViewModel(StateStore store, StartupRegistration startup, IReadOnlyList<ColorSet> colorSets)
+    /// <param name="surface">할 일의 바탕색. 내 색의 글자가 이 위에서 읽히는지 본다.</param>
+    public SettingsViewModel(StateStore store, StartupRegistration startup, IReadOnlyList<ColorSet> colorSets, Color surface)
     {
+        _surface = surface;
+        _myColors = [.. store.State.MyColors ?? []];
         _store = store;
         _startup = startup;
         _runsAtStartup = startup.IsEnabled;
@@ -116,6 +123,52 @@ public sealed class SettingsViewModel : ObservableObject
         {
             if (value is not null && Set(ref _colorSet, value))
                 _store.Update(s => s.ColorSet = value.Key);
+        }
+    }
+
+    /// <summary>사용자가 만든 색. 색 조합을 바꿔도 그대로다.</summary>
+    public IEnumerable<TodoColor> MyColors => _myColors.Select(FindColor).OfType<TodoColor>().Distinct();
+
+    public void AddMyColor(TodoColor color)
+    {
+        if (MyColors.Contains(color))
+            return;
+        _myColors.Add(color.Key);
+        SaveMyColors();
+    }
+
+    /// <summary>색 고르는 창에서만 뺀다. 할 일에는 색 값이 적혀 있어서 이미 칠한 색은 남는다.</summary>
+    public void RemoveMyColor(TodoColor color)
+    {
+        if (_myColors.RemoveAll(key => FindColor(key) == color) > 0)
+            SaveMyColors();
+    }
+
+    private void SaveMyColors() => _store.Update(s => s.MyColors = _myColors.Count == 0 ? null : [.. _myColors]);
+
+    /// <summary>할 일에 저장된 이름에 해당하는 실제 색. 자리 이름은 지금 색 조합에서 찾고, 색 값이면 내 색이다.</summary>
+    public TodoColor? FindColor(string? key) =>
+        ColorSet.Find(key) ?? (ColorMath.TryParse(key, out var color) ? MakeColor(color) : null);
+
+    /// <summary>띠는 고른 색 그대로, 글자는 읽힐 만큼 진하게 한 색. 같은 값이면 같은 객체라서 ==로 비교할 수 있다.</summary>
+    public TodoColor MakeColor(Color color)
+    {
+        var key = ColorMath.ToHex(color);
+        if (_madeColors.TryGetValue(key, out var made))
+            return made;
+        return _madeColors[key] = new TodoColor
+        {
+            Key = key,
+            Name = $"내 색 {key}",
+            Line = Frozen(color),
+            Text = Frozen(ColorMath.Readable(color, _surface)),
+        };
+
+        static Brush Frozen(Color c)
+        {
+            var brush = new SolidColorBrush(c);
+            brush.Freeze();
+            return brush;
         }
     }
 

@@ -13,7 +13,7 @@ using Screen = System.Windows.Forms.Screen;
 
 namespace Tutton;
 
-/// <summary>창의 동작만 다룬다. 끌기, 숨기기, 위치와 크기, 키보드 포커스, 제목과 할 일 고치기, 색 고르는 창, 설정 화면.</summary>
+/// <summary>창의 동작만 다룬다. 끌기, 숨기기, 위치와 크기, 키보드 포커스, 제목과 할 일 고치기, 색 고르는 창, 모아 보는 줄, 설정 화면.</summary>
 public partial class MainWindow : Window
 {
     private const double KeyboardStep = 16;
@@ -24,6 +24,7 @@ public partial class MainWindow : Window
     private bool _placedByKeyboard;
     private Point _titlePressedAt;
     private TodoItemViewModel? _coloringItem;
+    private ColorFilter _shownFilter;
     private readonly TextBox _editBox;
     private TodoItemViewModel? _editingItem;
 
@@ -33,6 +34,8 @@ public partial class MainWindow : Window
         _store = store;
         DataContext = viewModel;
         InitializeComponent();
+        _shownFilter = viewModel.SelectedFilter;
+        FilterList.SelectionChanged += FilterList_SelectionChanged;
         if (store.State is { WindowWidth: { } width, WindowHeight: { } height })
             (Width, Height) = (Math.Max(MinWidth, width), Math.Max(MinHeight, height));
 
@@ -326,7 +329,7 @@ public partial class MainWindow : Window
 
     private void BeginTodoEdit(int index)
     {
-        var item = _viewModel.Items[index];
+        var item = ItemAt(index);
         if (item == _editingItem || TodoPart<Decorator>(index, "EditSlot") is not { } slot)
             return;
         EndTodoEdit(save: true);
@@ -348,7 +351,7 @@ public partial class MainWindow : Window
         _editingItem = null;
         // 조합 중인 한글은 포커스가 떠날 때 확정되므로, 포커스를 먼저 옮기고 나서 읽는다.
         if (_editBox.IsKeyboardFocused)
-            FocusRow(_viewModel.Items.IndexOf(item));
+            FocusRow(TodoItems.Items.IndexOf(item));
         if (save)
             item.Text = _editBox.Text;
         item.IsEditing = false;
@@ -387,7 +390,7 @@ public partial class MainWindow : Window
         if (e.Key != Key.Up)
             return;
         e.Handled = true;
-        FocusRow(_viewModel.Items.Count - 1);
+        FocusRow(TodoItems.Items.Count - 1);
     }
 
     /// <summary>
@@ -409,6 +412,57 @@ public partial class MainWindow : Window
     {
         box.IsUndoEnabled = false;
         box.IsUndoEnabled = true;
+    }
+
+    // ───────── 색깔별로 모아 보기 ─────────
+
+    /// <summary>다른 색을 고르면 목록의 맨 위부터 보여 준다. 색 목록만 새로 만들어졌을 때는 같은 색이 다시 선택되므로 그대로 둔다.</summary>
+    private void FilterList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (FilterList.SelectedItem is not ColorFilter filter || filter == _shownFilter)
+            return;
+        _shownFilter = filter;
+        ListScroll.ScrollToTop();
+    }
+
+    private void FilterList_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Key.Left:
+                SelectFilter(FilterList.SelectedIndex - 1);
+                break;
+            case Key.Right:
+                SelectFilter(FilterList.SelectedIndex + 1);
+                break;
+            case Key.Up:
+                InputBox.Focus();
+                break;
+            case Key.Down:
+                FocusRow(0);
+                break;
+            default:
+                return;
+        }
+        e.Handled = true;
+    }
+
+    /// <summary>끝에서 더 가면 반대쪽 끝으로 돌아간다.</summary>
+    private void SelectFilter(int index)
+    {
+        FilterList.SelectedIndex = (index + FilterList.Items.Count) % FilterList.Items.Count;
+        (FilterList.ItemContainerGenerator.ContainerFromIndex(FilterList.SelectedIndex) as UIElement)?.Focus();
+    }
+
+    /// <summary>색 줄을 접고 전체 보기로 돌아간다. 목록의 줄이 새로 만들어지므로 포커스를 있던 할 일로 되돌린다.</summary>
+    private void CloseFilter()
+    {
+        var focused = RowIndexOf(Keyboard.FocusedElement) is >= 0 and var index ? ItemAt(index) : null;
+        if (FilterList.IsKeyboardFocusWithin)
+            FilterButton.Focus();
+        _viewModel.IsFilterOpen = false;
+        if (focused is not null)
+            FocusRowLater(TodoItems.Items.IndexOf(focused));
     }
 
     // ───────── 설정 화면 ─────────
@@ -465,6 +519,11 @@ public partial class MainWindow : Window
         {
             SettingsButton.IsChecked = false;
             SettingsButton.Focus();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape && _viewModel.IsFilterOpen)
+        {
+            CloseFilter();
             e.Handled = true;
         }
         base.OnKeyDown(e);
@@ -596,13 +655,13 @@ public partial class MainWindow : Window
                 FocusRow(index - 1);
                 break;
             case Key.Down:
-                if (index + 1 < _viewModel.Items.Count)
+                if (index + 1 < TodoItems.Items.Count)
                     FocusRow(index + 1);
                 else
                     DeleteDoneButton.Focus(); // 완료한 일이 없으면 숨어 있어서 포커스가 그대로 남는다.
                 break;
             case Key.Delete:
-                _viewModel.DeleteCommand.Execute(_viewModel.Items[index]);
+                _viewModel.DeleteCommand.Execute(ItemAt(index));
                 FocusRowLater(index);
                 break;
             default:
@@ -620,7 +679,11 @@ public partial class MainWindow : Window
 
     /// <summary>지우거나 되살린 뒤에 포커스를 옮긴다. 마지막 줄을 지웠으면 그 앞줄로 간다. 목록이 바뀐 직후에는 줄이 아직 만들어지지 않았으므로 화면에 반영된 다음에 옮긴다.</summary>
     private void FocusRowLater(int index) => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
-        FocusRow(Math.Min(index, _viewModel.Items.Count - 1)));
+        FocusRow(Math.Min(index, TodoItems.Items.Count - 1)));
+
+    // 줄 번호는 모두 화면에 보이는 순서다. 모아 보는 중이면 _viewModel.Items의 번호와 다르다.
+
+    private TodoItemViewModel ItemAt(int index) => (TodoItemViewModel)TodoItems.Items[index];
 
     private int RowIndexOf(object? source) =>
         source is DependencyObject element && TodoItems.ContainerFromElement(element) is { } row
@@ -657,13 +720,17 @@ public partial class MainWindow : Window
     {
         if (TodoItems.ItemContainerGenerator.ContainerFromIndex(index) is not FrameworkElement row)
             return;
-        FillColorPopup(_viewModel.Items[index]);
+        FillColorPopup(ItemAt(index));
         ColorPopup.PlacementTarget = row;
         ColorPopup.HorizontalOffset = (row.ActualWidth - ColorPanel.Width) / 2;
         ColorPopup.IsOpen = true;
+        FocusChoice(Math.Max(0, ColorChoices.Items.Cast<ColorChoice>().ToList().FindIndex(c => c.IsCurrent)));
+    }
+
+    private void FocusChoice(int index)
+    {
         ColorPanel.UpdateLayout(); // 버튼이 만들어져야 포커스를 줄 수 있다.
-        var current = ColorChoices.Items.Cast<ColorChoice>().FirstOrDefault(c => c.IsCurrent) ?? ColorChoices.Items[0];
-        if (ColorChoices.ItemContainerGenerator.ContainerFromItem(current) is ContentPresenter { } choice
+        if (ColorChoices.ItemContainerGenerator.ContainerFromIndex(index) is ContentPresenter { } choice
             && VisualTreeHelper.GetChildrenCount(choice) > 0
             && VisualTreeHelper.GetChild(choice, 0) is Button button)
             button.Focus();
@@ -672,45 +739,125 @@ public partial class MainWindow : Window
     private void FillColorPopup(TodoItemViewModel item)
     {
         _coloringItem = item;
+        ShowMaker(false);
         TodoColor?[] colors = [null, .. _viewModel.Settings.ColorSet.Colors];
-        ColorChoices.ItemsSource = colors.Select(c => new ColorChoice(c, c == item.Color)).ToList();
+        ColorChoices.ItemsSource = colors.Select(c => new ColorChoice(c, c == item.Color))
+            .Concat(_viewModel.Settings.MyColors.Select(c => new ColorChoice(c, c == item.Color, IsMine: true)))
+            .Append(new ColorChoice(null, IsAdd: true))
+            .ToList();
         ColorName.Text = item.Color?.Name ?? "";
     }
 
     private void ColorPanel_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
         if (e.NewFocus is Button { DataContext: ColorChoice choice })
-            ColorName.Text = choice.Name;
+            ColorName.Text = choice.IsMine ? $"{choice.Color!.Key} · {(IsKeyboardMode ? "Delete로" : "우클릭하면")} 빼기" : choice.Name;
     }
 
     /// <summary>MouseEnter가 아니라 MouseMove라서, 창이 커서 밑에 떴다는 이유만으로 고르던 색이 바뀌지 않는다.</summary>
     private void ColorPanel_MouseMove(object sender, MouseEventArgs e)
     {
-        if (e.OriginalSource is FrameworkElement { TemplatedParent: Button { IsKeyboardFocused: false } button })
+        if (e.OriginalSource is FrameworkElement { TemplatedParent: Button { IsKeyboardFocused: false, DataContext: ColorChoice } button })
             button.Focus();
     }
 
     private void ColorPanel_Click(object sender, RoutedEventArgs e)
     {
-        if (_coloringItem is { } item && e.OriginalSource is Button { DataContext: ColorChoice choice })
-            item.ColorKey = choice.Color?.Key;
-        CloseColorPopup();
+        if (e.OriginalSource is not Button { DataContext: ColorChoice choice })
+            return; // 내 색 만들기의 추가와 취소는 따로 처리한다.
+        if (choice.IsAdd)
+            OpenMaker();
+        else
+            PaintAndClose(choice.Color);
+    }
+
+    private void ColorPanel_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is FrameworkElement { DataContext: ColorChoice choice })
+            RemoveMyColor(choice);
+        e.Handled = !HexBox.IsMouseOver; // 색 값 칸에서는 붙여넣기 등이 있는 기본 메뉴가 뜬다.
     }
 
     private void ColorPanel_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Escape)
+        if (e.Key == Key.Escape && MakerPanel.IsVisible)
+            CloseMaker();
+        else if (e.Key == Key.Escape)
+            CloseColorPopup();
+        else if (e.Key == Key.Enter && MakerPanel.IsVisible && e.OriginalSource is not Button)
+            MakeColor();
+        else if (e.Key == Key.Delete && e.OriginalSource is Button { DataContext: ColorChoice { IsMine: true } choice })
+            RemoveMyColor(choice);
+        else
             return;
-        CloseColorPopup();
         e.Handled = true;
+    }
+
+    private void RemoveMyColor(ColorChoice choice)
+    {
+        if (!choice.IsMine || _coloringItem is not { } item)
+            return;
+        var index = ColorChoices.Items.IndexOf(choice);
+        _viewModel.Settings.RemoveMyColor(choice.Color!);
+        FillColorPopup(item);
+        FocusChoice(index); // 뒤에 있던 색이나 "+"가 그 자리로 온다.
+    }
+
+    private void PaintAndClose(TodoColor? color)
+    {
+        if (_coloringItem is not { } item)
+            return;
+        var index = TodoItems.Items.IndexOf(item);
+        item.ColorKey = color?.Key;
+        ColorPopup.IsOpen = false;
+        // 모아 보는 중에 다른 색으로 바꾸면 이 할 일은 목록에서 나간다. 그때는 그 자리에 온 줄로 간다.
+        var now = TodoItems.Items.IndexOf(item);
+        FocusRowLater(now >= 0 ? now : index);
     }
 
     private void CloseColorPopup()
     {
         ColorPopup.IsOpen = false;
         if (_coloringItem is { } item)
-            FocusRow(_viewModel.Items.IndexOf(item));
+            FocusRow(TodoItems.Items.IndexOf(item));
     }
+
+    // ───────── 내 색 만들기 ─────────
+
+    private void ShowMaker(bool show)
+    {
+        MakerPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        ChoicesPanel.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>지금 이 할 일의 색에서 시작한다. 색이 없으면 색 조합의 첫 색에서 시작한다.</summary>
+    private void OpenMaker()
+    {
+        var from = _coloringItem?.Color ?? _viewModel.Settings.ColorSet.Colors[0];
+        _viewModel.ColorMaker.Start(((SolidColorBrush)from.Line!).Color);
+        MakerPreview.Text = _coloringItem?.Text;
+        ShowMaker(true);
+        ColorPanel.UpdateLayout();
+        ShadePad.Focus();
+    }
+
+    private void CloseMaker()
+    {
+        ShowMaker(false);
+        FocusChoice(ColorChoices.Items.Count - 1); // "+"로 돌아간다.
+    }
+
+    private void MakeColor()
+    {
+        if (_viewModel.ColorMaker.Color is not { } color)
+            return;
+        _viewModel.Settings.AddMyColor(color);
+        PaintAndClose(color);
+    }
+
+    private void MakeButton_Click(object sender, RoutedEventArgs e) => MakeColor();
+
+    private void CancelMakeButton_Click(object sender, RoutedEventArgs e) => CloseMaker();
 
     // ───────── 글꼴 목록 ─────────
 

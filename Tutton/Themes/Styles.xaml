@@ -553,10 +553,90 @@
         </Setter>
     </Style>
 
+    <!-- 색깔별로 모아 보는 줄의 한 칸. 색은 동그라미로, "전체"는 글자로 보인다. 고른 색에는 고리가 생긴다. -->
+    <Style x:Key="FilterItem" TargetType="ListBoxItem">
+        <Setter Property="MinWidth" Value="26" />
+        <Setter Property="MinHeight" Value="26" />
+        <Setter Property="ToolTip" Value="{Binding Name}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource QuietFocusRing}" />
+        <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Grid Background="Transparent">
+                        <Border x:Name="Ring" Width="22" Height="22" BorderBrush="{StaticResource AccentBrush}" BorderThickness="2"
+                                CornerRadius="{StaticResource FilterRingRadius}" Visibility="Collapsed" />
+                        <Border x:Name="Dot" Width="14" Height="14" Background="{Binding Color.Line}" CornerRadius="{StaticResource FilterDotRadius}" />
+                        <c:InsetSurface x:Name="Inset" Style="{StaticResource InsetBase}" Visibility="Collapsed"
+                                        CornerRadius="{StaticResource SwatchRadius}" />
+                        <TextBlock x:Name="All" Text="{Binding Name}" Margin="11,2" VerticalAlignment="Center" Visibility="Collapsed"
+                                   Foreground="{StaticResource DoneTextBrush}" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <DataTrigger Binding="{Binding Color}" Value="{x:Null}">
+                            <Setter TargetName="Ring" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="Dot" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="All" Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding Color}" Value="{x:Null}" />
+                                <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="Inset" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="All" Property="Foreground" Value="{StaticResource TextBrush}" />
+                        </MultiDataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 색을 고르는 판의 포커스 테두리 -->
+    <Style x:Key="PadFocusRing">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Border Margin="-4" BorderBrush="{StaticResource AccentBrush}" BorderThickness="2"
+                            CornerRadius="{StaticResource PadFocusRadius}" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="c:ColorPad">
+        <Setter Property="Focusable" Value="True" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource PadFocusRing}" />
+    </Style>
+    <!-- 네모판의 겹: 오른쪽으로 선명하게, 아래로 어둡게 -->
+    <LinearGradientBrush x:Key="PadTint" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Offset="0" Color="#FFFFFFFF" />
+        <GradientStop Offset="1" Color="#00FFFFFF" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="PadShade" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#00000000" />
+        <GradientStop Offset="1" Color="#FF000000" />
+    </LinearGradientBrush>
+    <!-- 색상 막대: 빨강에서 시작해 한 바퀴 돌아온다. -->
+    <LinearGradientBrush x:Key="HueFill" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Offset="0" Color="#FF0000" />
+        <GradientStop Offset="0.1667" Color="#FFFF00" />
+        <GradientStop Offset="0.3333" Color="#00FF00" />
+        <GradientStop Offset="0.5" Color="#00FFFF" />
+        <GradientStop Offset="0.6667" Color="#0000FF" />
+        <GradientStop Offset="0.8333" Color="#FF00FF" />
+        <GradientStop Offset="1" Color="#FF0000" />
+    </LinearGradientBrush>
+
     <!-- 색 고르는 창의 동그라미. 마우스를 올려도 포커스가 오므로 테두리 하나로 지금 고르는 색을 보여 준다. -->
     <Style x:Key="SwatchButton" TargetType="Button">
         <Setter Property="Width" Value="26" />
         <Setter Property="Height" Value="26" />
+        <Setter Property="Margin" Value="0,6" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
         <Setter Property="Template">
@@ -568,12 +648,20 @@
                         <Border x:Name="Face" Background="{Binding Color.Line}" CornerRadius="{StaticResource SwatchRadius}" />
                         <Path x:Name="Mark" Style="{StaticResource IconPath}" StrokeThickness="2.4" Visibility="Collapsed"
                               Data="M0,4 L3.4,7.4 L9.8,0" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Path x:Name="Plus" Style="{StaticResource IconPath}" Visibility="Collapsed"
+                              Data="M5,0 V10 M0,5 H10" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <DataTrigger Binding="{Binding Color}" Value="{x:Null}">
                             <Setter TargetName="Face" Property="Background" Value="{StaticResource SurfaceBrush}" />
                             <Setter TargetName="Face" Property="BorderBrush" Value="{StaticResource ScrollThumbHoverBrush}" />
                             <Setter TargetName="Face" Property="BorderThickness" Value="1.5" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IsAdd}" Value="True">
+                            <Setter TargetName="Face" Property="Background" Value="{StaticResource ButtonBrush}" />
+                            <Setter TargetName="Face" Property="BorderThickness" Value="0" />
+                            <Setter TargetName="Face" Property="Effect" Value="{StaticResource RaisedShadow}" />
+                            <Setter TargetName="Plus" Property="Visibility" Value="Visible" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding IsCurrent}" Value="True">
                             <Setter TargetName="Mark" Property="Visibility" Value="Visible" />

@@ -36,6 +36,9 @@ public sealed class AppState
 
     /// <summary>할 일 색 띠의 굵기(1~3). null이면 보통(2).</summary>
     public int? LineWidth { get; set; }
+
+    /// <summary>사용자가 만든 색("#5DAFA0"). 색 고르는 창에 나오는 순서다. 만든 적이 없으면 null.</summary>
+    public List<string>? MyColors { get; set; }
 }
 
 public sealed class TodoItem
@@ -43,6 +46,6 @@ public sealed class TodoItem
     public string Text { get; set; } = "";
     public bool IsDone { get; set; }
 
-    /// <summary>색의 자리 이름(red, blue 등). 색이 없으면 null.</summary>
+    /// <summary>색의 자리 이름(red, blue 등)이나 내 색의 값("#5DAFA0"). 색이 없으면 null.</summary>
     public string? Color { get; set; }
 }

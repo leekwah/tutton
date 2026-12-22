@@ -188,12 +188,48 @@
                                 </Style.Triggers>
                             </Style>
                         </DockPanel.Style>
-                        <Grid DockPanel.Dock="Top" Margin="14,7,14,6">
-                            <TextBox x:Name="InputBox" Style="{StaticResource InputBox}" AutomationProperties.Name="새 할 일"
-                                     PreviewKeyDown="InputBox_PreviewKeyDown" TextChanged="InputBox_TextChanged" />
-                            <TextBlock x:Name="Placeholder" Text="{Binding Settings.InputHint}" Margin="18,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
-                                       IsHitTestVisible="False" Foreground="{StaticResource PlaceholderBrush}" />
-                        </Grid>
+                        <DockPanel DockPanel.Dock="Top" Margin="14,7,14,6">
+                            <!-- 색이 있는 할 일이 있을 때만 나온다. 누르면 아래에 색 줄이 펼쳐지고, 다시 누르면 접히면서 전체가 보인다. -->
+                            <ToggleButton x:Name="FilterButton" DockPanel.Dock="Right" ToolTip="색깔별로 모아 보기"
+                                          AutomationProperties.Name="색깔별로 모아 보기" IsChecked="{Binding IsFilterOpen}">
+                                <ToggleButton.Style>
+                                    <Style TargetType="ToggleButton" BasedOn="{StaticResource RoundButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasFilters}" Value="False">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ToggleButton.Style>
+                                <Path Style="{StaticResource IconPath}" Margin="0,1,0,0" Data="M0,0 H12 L7.5,5.4 V11 L4.5,9.2 V5.4 Z" />
+                            </ToggleButton>
+                            <Grid>
+                                <TextBox x:Name="InputBox" Style="{StaticResource InputBox}" AutomationProperties.Name="새 할 일"
+                                         PreviewKeyDown="InputBox_PreviewKeyDown" TextChanged="InputBox_TextChanged" />
+                                <TextBlock x:Name="Placeholder" Text="{Binding Settings.InputHint}" Margin="18,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                           IsHitTestVisible="False" Foreground="{StaticResource PlaceholderBrush}" />
+                            </Grid>
+                        </DockPanel>
+
+                        <!-- 지금 쓰는 색들. 하나를 고르면 그 색의 할 일만 목록에 남는다. -->
+                        <ListBox x:Name="FilterList" DockPanel.Dock="Top" Margin="16,1,14,3" ItemContainerStyle="{StaticResource FilterItem}"
+                                 AutomationProperties.Name="색깔별로 모아 보기" PreviewKeyDown="FilterList_PreviewKeyDown"
+                                 ItemsSource="{Binding Filters}" SelectedItem="{Binding SelectedFilter}">
+                            <ListBox.Style>
+                                <Style TargetType="ListBox" BasedOn="{StaticResource PlainList}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsFilterOpen}" Value="False">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ListBox.Style>
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                        </ListBox>
 
                         <!-- 완료한 일이 있을 때만 목록 아래에 나온다. -->
                         <Button x:Name="DeleteDoneButton" DockPanel.Dock="Bottom" Margin="14,0,14,10"
@@ -213,7 +249,7 @@
 
                         <Grid Margin="0,0,0,4">
                             <ScrollViewer x:Name="ListScroll" Style="{StaticResource ThinScrollViewer}">
-                                <ItemsControl x:Name="TodoItems" ItemsSource="{Binding Items}" ItemTemplate="{StaticResource TodoItemTemplate}"
+                                <ItemsControl x:Name="TodoItems" ItemsSource="{Binding VisibleItems}" ItemTemplate="{StaticResource TodoItemTemplate}"
                                               Margin="14,7,14,6" Focusable="False"
                                               PreviewKeyDown="TodoItems_PreviewKeyDown" ButtonBase.Click="TodoItems_Click"
                                               MouseLeftButtonDown="TodoItems_MouseLeftButtonDown"
@@ -373,27 +409,55 @@
         <Popup x:Name="ColorPopup" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" VerticalOffset="-5">
             <Grid x:Name="ColorPanel" Margin="14" Width="266" PreviewKeyDown="ColorPanel_PreviewKeyDown"
                   ButtonBase.Click="ColorPanel_Click" GotKeyboardFocus="ColorPanel_GotKeyboardFocus"
-                  MouseMove="ColorPanel_MouseMove">
+                  MouseMove="ColorPanel_MouseMove" MouseRightButtonUp="ColorPanel_MouseRightButtonUp">
                 <Border Background="{StaticResource SurfaceBrush}" CornerRadius="{StaticResource ItemRadius}"
                         Effect="{StaticResource MenuShadow}" />
-                <Border Style="{StaticResource RaisedSurface}">
-                    <StackPanel Margin="10,10,10,6" RenderOptions.ClearTypeHint="Enabled">
-                        <ItemsControl x:Name="ColorChoices" Focusable="False"
-                                      KeyboardNavigation.DirectionalNavigation="Cycle" KeyboardNavigation.TabNavigation="Cycle">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <UniformGrid Rows="1" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate DataType="{x:Type vm:ColorChoice}">
-                                    <Button Style="{StaticResource SwatchButton}" />
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <TextBlock x:Name="ColorName" Margin="0,7,0,0" TextAlignment="Center" />
-                    </StackPanel>
-                </Border>
+                <Border Style="{StaticResource RaisedSurface}" />
+                <StackPanel x:Name="ChoicesPanel" Margin="12,6,12,8" RenderOptions.ClearTypeHint="Enabled">
+                    <ItemsControl x:Name="ColorChoices" Focusable="False"
+                                  KeyboardNavigation.DirectionalNavigation="Cycle" KeyboardNavigation.TabNavigation="Cycle">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="7" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:ColorChoice}">
+                                <Button Style="{StaticResource SwatchButton}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock x:Name="ColorName" Margin="0,1,0,0" TextAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+
+                <!-- "+"를 누르면 위의 색 대신 나오는 내 색 만들기. 만드는 색을 이 할 일에 미리 입혀 보여 준다. -->
+                <StackPanel x:Name="MakerPanel" Margin="14,14,14,12" Visibility="Collapsed" RenderOptions.ClearTypeHint="Enabled"
+                            KeyboardNavigation.TabNavigation="Cycle" DataContext="{Binding ColorMaker}">
+                    <c:ColorPad x:Name="ShadePad" Height="112" Radius="12" X="{Binding Saturation}" Y="{Binding Darkness}"
+                                Fill="{Binding PureHue}" Tint="{StaticResource PadTint}" Shade="{StaticResource PadShade}" KnobFill="{Binding Color.Line}"
+                                AutomationProperties.Name="선명함과 밝기" AutomationProperties.HelpText="{Binding Color.Key}" />
+                    <c:ColorPad Height="16" Margin="0,12,0,0" Radius="8" IsBar="True" Step="0.0083" X="{Binding Hue}"
+                                Fill="{StaticResource HueFill}" KnobFill="{Binding PureHue}"
+                                AutomationProperties.Name="색상" AutomationProperties.HelpText="{Binding Color.Key}" />
+                    <Grid Height="42" Margin="0,12,0,0" IsHitTestVisible="False">
+                        <Border Style="{StaticResource RaisedShadowLayer}" />
+                        <Border Background="{StaticResource SurfaceBrush}" CornerRadius="{StaticResource ItemRadius}" BorderBrush="{Binding Color.Line}"
+                                BorderThickness="{Binding DataContext.Settings.LineThickness, ElementName=ColorPopup}" />
+                        <DockPanel Margin="11,6,14,6">
+                            <CheckBox Style="{StaticResource TodoCheckBox}" Focusable="False" IsChecked="True" Foreground="{Binding Color.Text}" />
+                            <TextBlock x:Name="MakerPreview" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                       Foreground="{Binding Color.Text}" />
+                        </DockPanel>
+                    </Grid>
+                    <DockPanel Margin="0,12,0,0">
+                        <Button x:Name="MakeButton" DockPanel.Dock="Right" Style="{StaticResource ChoiceButton}" MinHeight="34"
+                                Content="추가" Click="MakeButton_Click" />
+                        <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Margin="0,0,6,0" Content="취소" Click="CancelMakeButton_Click" />
+                        <TextBox x:Name="HexBox" Style="{StaticResource InputBox}" Height="34" MinWidth="0" Margin="0,0,6,0" MaxLength="7"
+                                 InputMethod.IsInputMethodEnabled="False" AutomationProperties.Name="색 값"
+                                 Text="{Binding Hex, UpdateSourceTrigger=PropertyChanged}" />
+                    </DockPanel>
+                </StackPanel>
             </Grid>
         </Popup>
 
