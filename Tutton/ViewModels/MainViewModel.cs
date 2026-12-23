@@ -226,6 +226,29 @@ public sealed class MainViewModel : ObservableObject
         OnItemsChanged();
     }
 
+    /// <summary>
+    /// 할 일을 보이는 줄 중 다른 자리로 옮긴다. 번호는 모두 보이는 순서다.
+    /// 모아 보는 중이면 보이는 줄끼리만 자리를 바꾸고, 걸러져 안 보이는 할 일은 제자리에 둔다.
+    /// </summary>
+    public void Move(int from, int to)
+    {
+        if (from == to)
+            return;
+        List<int> places = [.. Items.Index().Where(row => IsVisible(row.Item)).Select(row => row.Index)];
+        var step = Math.Sign(to - from);
+        for (var row = from; row != to; row += step)
+            Swap(Math.Min(places[row], places[row + step]), Math.Max(places[row], places[row + step]));
+        UndoOffers = 0;
+        OnItemsChanged();
+    }
+
+    private void Swap(int first, int second)
+    {
+        Items.Move(first, second);
+        if (second - first > 1)
+            Items.Move(second - 1, first); // 사이에 숨은 할 일이 있다. 뒤의 것도 앞으로 보내야 숨은 것이 제자리에 남는다.
+    }
+
     private void Delete(TodoItemViewModel item) => Delete(i => i == item);
 
     /// <summary>보이는 할 일 중 완료한 것을 모두 지운다. 되돌리면 한꺼번에 돌아온다.</summary>
@@ -258,7 +281,7 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>
     /// "삭제 취소" 버튼으로 되돌릴 수 있는 횟수. 0이면 버튼이 보이지 않는다.
-    /// 방금 지운 것만 센다. 할 일을 추가하거나 고치거나 체크하면, 또는 창을 숨기면 0이 된다.
+    /// 방금 지운 것만 센다. 할 일을 추가하거나 고치거나 옮기거나 체크하면, 또는 창을 숨기면 0이 된다.
     /// 오래전에 지운 것까지 버튼으로 되살아나면 놀랄 수 있기 때문이다. Ctrl+Z는 끝까지 되돌린다.
     /// </summary>
     public int UndoOffers

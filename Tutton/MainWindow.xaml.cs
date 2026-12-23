@@ -29,6 +29,9 @@ public partial class MainWindow : Window
     /// <summary>누르는 동안 손이 떨려도 봐주는 거리. 끌기로 치는 거리(4)보다 조금 넓다.</summary>
     private const double HoldSlack = 6;
 
+    /// <summary>줄을 끌고 목록의 위나 아래 끝에서 이만큼 안으로 들어오면 목록이 저절로 넘어간다. 끝에 가까울수록 빠르고, 가장 빠를 때 1초에 이만큼 간다.</summary>
+    private const double EdgeZone = 36, EdgeSpeed = 600;
+
     private readonly MainViewModel _viewModel;
     private readonly StateStore _store;
     private readonly ListWindows _windows;
@@ -42,6 +45,10 @@ public partial class MainWindow : Window
     private Point _titlePressedAt;
     private TodoItemViewModel? _heldItem;
     private Point _heldAt;
+    private TodoItemViewModel? _draggedItem;
+    private RowsPanel? _dragRows;
+    private double _dragGrip;
+    private TimeSpan _dragTime;
     private TodoItemViewModel? _dueItem;
     private TodoItemViewModel? _coloringItem;
     private TodoColor? _editingColor;
@@ -960,6 +967,13 @@ public partial class MainWindow : Window
             e.Handled = true; // 사라지는 창에 글자가 들어가지 않게 한다.
             return;
         }
+        if (_draggedItem is not null)
+        {
+            e.Handled = true; // 끄는 중에 목록이 바뀌면 놓을 자리가 어긋나므로 그만두기만 받는다.
+            if (e.Key == Key.Escape)
+                TodoItems.ReleaseMouseCapture();
+            return;
+        }
 
         if (e.Key == Key.F2 && !IsAsking && !ColorPopup.IsOpen && !DuePopup.IsOpen)
         {
@@ -1061,6 +1075,13 @@ public partial class MainWindow : Window
         if (IsMenuKey(e))
         {
             OpenColorPopup(index);
+            e.Handled = true;
+            return;
+        }
+
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key is Key.Up or Key.Down)
+        {
+            MoveRow(index, e.Key == Key.Up ? index - 1 : index + 1);
             e.Handled = true;
             return;
         }
@@ -1326,6 +1347,93 @@ public partial class MainWindow : Window
             DeleteColor(editing);
     }
 
+    // ───────── 끌어서 옮기기 ─────────
+
+    // 꾹 누르기와 같은 누름에서 갈라진다. 0.5초가 되기 전에 움직이면 끌기, 가만히 있으면 마감일 창이다.
+    // 마우스는 BeginHold가 이미 잡아 두었으므로 창 밖으로 나가도 따라온다.
+
+    private void BeginDrag(TodoItemViewModel item)
+    {
+        EndHold();
+        if (TodoItems.ItemContainerGenerator.ContainerFromItem(item) is not FrameworkElement row
+            || VisualTreeHelper.GetParent(row) is not RowsPanel rows)
+            return;
+        _draggedItem = item;
+        _dragRows = rows;
+        _dragGrip = TranslatePoint(_heldAt, row).Y;
+        item.IsDragged = true;
+        rows.BeginDrag(row);
+        _dragTime = TimeSpan.Zero;
+        CompositionTarget.Rendering += ScrollAtEdge;
+        FollowMouse();
+    }
+
+    private void FollowMouse()
+    {
+        var top = Mouse.GetPosition(ListScroll).Y - _dragGrip;
+        _dragRows?.Drag(Math.Clamp(top, -8, Math.Max(-8, ListScroll.ActualHeight - 24))); // 목록 밖으로 나가 보이지 않게 되지는 않는다.
+    }
+
+    /// <summary>목록의 끝에서는 마우스가 멈춰 있어도 계속 넘어가야 하므로 화면을 그릴 때마다 본다.</summary>
+    private void ScrollAtEdge(object? sender, EventArgs e)
+    {
+        // 화면마다 그리는 횟수가 다르므로 지난 시간만큼 옮긴다.
+        var now = ((RenderingEventArgs)e).RenderingTime;
+        var passed = _dragTime == TimeSpan.Zero ? 0 : Math.Min((now - _dragTime).TotalSeconds, 0.05);
+        _dragTime = now;
+        var y = Mouse.GetPosition(ListScroll).Y;
+        var into = y < EdgeZone ? y - EdgeZone : Math.Max(0, y - (ListScroll.ActualHeight - EdgeZone));
+        var before = ListScroll.VerticalOffset;
+        if (into == 0 || passed == 0)
+            return;
+        ListScroll.ScrollToVerticalOffset(before + Math.Clamp(into / EdgeZone, -1, 1) * EdgeSpeed * passed);
+        ListScroll.UpdateLayout(); // 스크롤이 반영된 자리에서 줄을 맞춰야 떨리지 않는다.
+        if (ListScroll.VerticalOffset != before)
+            FollowMouse();
+    }
+
+    /// <summary>여러 곳에서 겹쳐 불려도 처음 한 번만 처리한다.</summary>
+    /// <param name="drop">지금 자리에 놓을지. 아니면 원래 자리로 돌아간다.</param>
+    private void EndDrag(bool drop)
+    {
+        if (_draggedItem is not { } item || _dragRows is not { } rows)
+            return;
+        CompositionTarget.Rendering -= ScrollAtEdge;
+        _draggedItem = null;
+        _dragRows = null;
+        var to = rows.EndDrag();
+        var from = TodoItems.Items.IndexOf(item);
+        if (drop && from >= 0)
+            _viewModel.Move(from, to);
+        Land(item);
+    }
+
+    /// <summary>제자리에 다 내려앉을 때까지는 다른 줄보다 위에 떠 있는 모습으로 둔다.</summary>
+    private void Land(TodoItemViewModel item)
+    {
+        var timer = new DispatcherTimer { Interval = Motion.IsOn ? Motion.Time : TimeSpan.Zero };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            if (item == _draggedItem)
+                return; // 내려앉기 전에 다시 집었다.
+            item.IsDragged = false;
+            if (TodoItems.ItemContainerGenerator.ContainerFromItem(item) is UIElement row)
+                Panel.SetZIndex(row, 0);
+        };
+        timer.Start();
+    }
+
+    /// <summary>키보드로 한 칸 옮긴다. 포커스는 옮긴 줄에 남는다.</summary>
+    private void MoveRow(int from, int to)
+    {
+        if (to < 0 || to >= TodoItems.Items.Count)
+            return;
+        _viewModel.Move(from, to);
+        FocusRow(to);
+        (TodoItems.ItemContainerGenerator.ContainerFromIndex(to) as FrameworkElement)?.BringIntoView();
+    }
+
     // ───────── 마감일과 반복 ─────────
 
     /// <summary>
@@ -1361,20 +1469,27 @@ public partial class MainWindow : Window
 
     private void TodoItems_MouseMove(object sender, MouseEventArgs e)
     {
+        if (_draggedItem is not null)
+            FollowMouse();
         if (_heldItem is null)
             return;
         if ((e.GetPosition(this) - _heldAt).Length > HoldSlack)
-            TodoItems.ReleaseMouseCapture();
+            BeginDrag(_heldItem);
     }
 
-    private void TodoItems_MouseLeftButtonUp(object sender, MouseButtonEventArgs e) => TodoItems.ReleaseMouseCapture();
+    private void TodoItems_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        EndDrag(drop: true);
+        TodoItems.ReleaseMouseCapture();
+    }
 
-    /// <summary>손을 뗐을 때, 움직였을 때, 다른 앱으로 넘어갔을 때가 모두 이곳을 지난다.</summary>
+    /// <summary>손을 뗐을 때, 끌다가 Esc를 눌렀을 때, 다른 앱으로 넘어갔을 때가 모두 이곳을 지난다.</summary>
     private void TodoItems_LostMouseCapture(object sender, MouseEventArgs e)
     {
         if (e.OriginalSource != TodoItems)
             return; // 체크나 삭제 버튼을 누르고 뗀 것이다.
         EndHold();
+        EndDrag(drop: false); // 손을 뗀 것이면 이미 놓았으므로 아무 일도 하지 않는다.
         DuePopup.StaysOpen = false;
     }
 
@@ -1553,6 +1668,7 @@ public partial class MainWindow : Window
     {
         if (sender is FrameworkElement { DataContext: TodoItemViewModel item })
             item.RefreshDueText();
+        e.Handled = _draggedItem is not null; // 끄는 동안에는 설명이 줄을 가리지 않게 한다.
     }
 
     // ───────── 글꼴 목록 ─────────

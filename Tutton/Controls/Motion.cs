@@ -30,7 +30,7 @@ public static class Motion
     /// <summary>나타나고 사라질 때 옮겨 가는 거리.</summary>
     public const double Far = 10;
 
-    private const double PressedScale = 0.91, DipScale = 0.98;
+    private const double PressedScale = 0.91, DipScale = 0.98, LiftedScale = 1.03;
 
     /// <summary>처음에 빠르고 끝에서 느려진다.</summary>
     private static readonly IEasingFunction Settle = Frozen(new CubicEase { EasingMode = EasingMode.EaseOut });
@@ -173,6 +173,34 @@ public static class Motion
     {
         Animate(PartsOf(element, null).Place, TranslateTransform.YProperty, offset, 0, Time);
         CarryFocusRing(element);
+    }
+
+    /// <summary>지금 보이는 곳에서 <paramref name="offset"/>만큼 떨어진 자리로 비켜난다. 배치는 그대로다.</summary>
+    public static void SlideTo(UIElement element, double offset)
+    {
+        var place = PartsOf(element, null).Place;
+        if (IsOn)
+            Animate(place, TranslateTransform.YProperty, null, offset, Time);
+        else
+            place.Y = offset;
+    }
+
+    /// <summary>움직임 없이 바로 옮겨 놓는다. 마우스를 따라갈 때와 제자리로 되돌릴 때 쓴다.</summary>
+    public static void Place(UIElement element, double offset)
+    {
+        var place = PartsOf(element, null).Place;
+        place.BeginAnimation(TranslateTransform.YProperty, null);
+        place.Y = offset;
+    }
+
+    /// <summary>줄을 집어 들거나 내려놓는다.</summary>
+    public static void Lift(UIElement element, bool isUp)
+    {
+        if (!IsOn)
+            return;
+        var size = PartsOf(element, null).Size;
+        Animate(size, ScaleTransform.ScaleXProperty, null, isUp ? LiftedScale : 1, Time);
+        Animate(size, ScaleTransform.ScaleYProperty, null, isUp ? LiftedScale : 1, Time);
     }
 
     /// <summary>미끄러지는 중이면 제자리에서 떨어진 거리.</summary>

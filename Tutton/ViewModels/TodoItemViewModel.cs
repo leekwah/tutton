@@ -12,6 +12,7 @@ public sealed class TodoItemViewModel(string text, bool isDone = false, string? 
     private bool _isEditing;
     private bool _isHeld;
     private bool _isPicked;
+    private bool _isDragged;
     private Due? _due;
 
     /// <summary>할 일의 내용. 고치면서 모두 지우면 실수로 보고 원래 내용을 그대로 둔다.</summary>
@@ -45,6 +46,13 @@ public sealed class TodoItemViewModel(string text, bool isDone = false, string? 
     {
         get => _isPicked;
         set => Set(ref _isPicked, value);
+    }
+
+    /// <summary>끌어서 옮기는 중인지. 줄이 떠오른 모습을 보여 주는 데만 쓴다.</summary>
+    public bool IsDragged
+    {
+        get => _isDragged;
+        set => Set(ref _isDragged, value);
     }
 
     public bool IsDone

@@ -74,6 +74,9 @@
                 <Grid.ToolTip>
                     <ToolTip Style="{StaticResource DueTip}" />
                 </Grid.ToolTip>
+                <!-- 끄는 동안 떠오른 줄의 그림자. 줄을 선으로만 나누는 테마에서는 아래 줄이 비치지 않게 바탕도 된다. -->
+                <Border x:Name="Lifted" Visibility="Collapsed" Background="{DynamicResource SurfaceBrush}"
+                        CornerRadius="{DynamicResource ItemRadius}" Effect="{DynamicResource MenuShadow}" />
                 <Border x:Name="Shadow" Style="{StaticResource RaisedShadowLayer}" />
                 <Border x:Name="Surface" Style="{StaticResource RaisedSurface}" />
                 <!-- 완료한 동안 보이는 눌린 면. 체크하면 서서히 나타나고 그림자는 사라져서 줄이 안으로 들어간 것처럼 보인다. -->
@@ -235,6 +238,11 @@
                     <Setter TargetName="Delete" Property="Opacity" Value="1" />
                     <Setter TargetName="Mark" Property="Opacity" Value="0" />
                 </MultiDataTrigger>
+                <DataTrigger Binding="{Binding IsDragged}" Value="True">
+                    <Setter TargetName="Lifted" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="Delete" Property="Opacity" Value="0" />
+                    <Setter TargetName="Mark" Property="Opacity" Value="1" />
+                </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
     </Window.Resources>
