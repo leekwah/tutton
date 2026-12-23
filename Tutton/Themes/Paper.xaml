@@ -10,6 +10,7 @@
     <Color x:Key="ButtonHoverColor">#F0EADC</Color>
     <Color x:Key="ChoiceColor">#FBF8F0</Color>
     <Color x:Key="InsetColor">#F0EADC</Color>
+    <Color x:Key="SegmentColor">#FBF8F0</Color>
     <Color x:Key="InputColor">#00FFFFFF</Color>
     <Color x:Key="FieldColor">#00FFFFFF</Color>
     <Color x:Key="InputLineColor">#857C6C</Color>

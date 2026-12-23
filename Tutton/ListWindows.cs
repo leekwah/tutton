@@ -13,7 +13,7 @@ public sealed class ListWindows(StateStore store, TodoLists lists, SettingsViewM
 {
     private readonly Dictionary<MainViewModel, MainWindow> _windows = [];
     private readonly List<MainViewModel> _recent = []; // 마지막에 쓴 창이 맨 뒤에 있다.
-    private TidyWindow? _tidy;
+    private ListsWindow? _listsWindow;
     private bool _hasExited;
 
     /// <summary>모든 창이 정말 닫혔다. 앱을 끝낼 때다.</summary>
@@ -106,7 +106,7 @@ public sealed class ListWindows(StateStore store, TodoLists lists, SettingsViewM
     {
         var tells = !store.State.KnowsTray;
         store.Update(s => s.KnowsTray = true); // 창마다 알리지 않고 아래에서 한 번만 알린다.
-        _tidy?.Close();
+        _listsWindow?.Close();
         foreach (var list in Open.OrderBy(_recent.IndexOf).ToList())
             _windows[list].HideToTray();
         if (tells)
@@ -120,18 +120,18 @@ public sealed class ListWindows(StateStore store, TodoLists lists, SettingsViewM
             Show(list);
     }
 
-    /// <summary>숨긴 창까지 모두 보고 정리하는 창을 연다.</summary>
+    /// <summary>숨긴 창까지 모두 보고 골라 여는 창을 연다.</summary>
     /// <param name="from">누른 창. 그 창의 가운데에 같은 테마로 뜬다. 트레이에서 열면 null이고 화면 가운데에 뜬다.</param>
-    public void Tidy(MainViewModel? from = null)
+    public void OpenLists(MainViewModel? from = null)
     {
-        _tidy?.Close();
-        _tidy = new TidyWindow(this, (from ?? Current).Look) { Topmost = Open.Any(l => l.IsPinned) };
-        _tidy.Closed += (sender, _) =>
+        _listsWindow?.Close();
+        _listsWindow = new ListsWindow(this, (from ?? Current).Look) { Topmost = Open.Any(l => l.IsPinned) };
+        _listsWindow.Closed += (sender, _) =>
         {
-            if (_tidy == sender)
-                _tidy = null;
+            if (_listsWindow == sender)
+                _listsWindow = null;
         };
-        _tidy.ShowOver(from is null ? null : _windows.GetValueOrDefault(from));
+        _listsWindow.ShowOver(from is null ? null : _windows.GetValueOrDefault(from));
     }
 
     /// <summary>목록을 지우고 창을 닫는다.</summary>
@@ -174,7 +174,7 @@ public sealed class ListWindows(StateStore store, TodoLists lists, SettingsViewM
         if (_hasExited)
             return;
         _hasExited = true; // 아래에서 닫는 창들도 이 메서드를 다시 부른다.
-        _tidy?.Close();
+        _listsWindow?.Close();
         foreach (var window in _windows.Values.ToList())
             window.Close();
         Exited?.Invoke();

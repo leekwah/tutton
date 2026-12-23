@@ -1,0 +1,127 @@
+<!-- 숨긴 목록까지 모두 보여 주고, 눌러서 열거나 지우는 창. 바깥 20px은 MainWindow처럼 그림자가 그려질 여백이다. -->
+<Window x:Class="Tutton.ListsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:Tutton.Controls"
+        xmlns:vm="clr-namespace:Tutton.ViewModels"
+        Title="할 일 목록" Icon="Assets/app.ico" ShowInTaskbar="{Binding Settings.ShowsInTaskbar}"
+        Width="380" Height="400"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        FontFamily="{Binding Settings.SelectedFont.Family}" FontSize="{Binding Settings.SelectedFont.Size}"
+        Foreground="{DynamicResource TextBrush}"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display"
+        KeyboardNavigation.TabNavigation="Cycle">
+
+    <Window.Resources>
+        <!-- 목록 한 줄. 줄 전체가 버튼이라 어디를 눌러도 열린다. -->
+        <Style x:Key="ListButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="FocusVisualStyle">
+                <Setter.Value>
+                    <Style>
+                        <Setter Property="Control.Template">
+                            <Setter.Value>
+                                <ControlTemplate>
+                                    <Border BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2" CornerRadius="{DynamicResource MenuItemRadius}" />
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Row" Padding="12,7" Background="Transparent" CornerRadius="{DynamicResource MenuItemRadius}">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource HoverBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <DataTemplate x:Key="RowTemplate" DataType="{x:Type vm:MainViewModel}">
+            <Border Padding="0,4" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
+                <!-- Tab은 적은 순서대로 움직이므로, 오른쪽 것을 먼저 적어야 하는 DockPanel 대신 Grid를 쓴다. -->
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Button x:Name="OpenButton" Style="{StaticResource ListButton}" Click="Open_Click">
+                        <AutomationProperties.Name>
+                            <Binding Path="Title" StringFormat="{}{0} 열기" />
+                        </AutomationProperties.Name>
+                        <DockPanel>
+                            <Border Width="18" Height="18" CornerRadius="5" BorderThickness="1" BorderBrush="#99808080" Background="{Binding Look.Back}" />
+                            <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Title}" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                                <TextBlock FontSize="12" Foreground="{DynamicResource DoneTextBrush}">
+                                    <Run x:Name="CountText" Text="{Binding Items.Count, Mode=OneWay, StringFormat=할 일 {0}개}" /><Run x:Name="HiddenText" />
+                                </TextBlock>
+                            </StackPanel>
+                        </DockPanel>
+                    </Button>
+                    <Button x:Name="DeleteButton" Grid.Column="1" Style="{StaticResource QuietButton}" Margin="4,0,0,0" VerticalAlignment="Center" Content="지우기" Click="Delete_Click">
+                        <AutomationProperties.Name>
+                            <Binding Path="Title" StringFormat="{}{0} 지우기" />
+                        </AutomationProperties.Name>
+                    </Button>
+                </Grid>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Items.Count}" Value="0">
+                    <Setter TargetName="CountText" Property="Text" Value="비어 있음" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsOpen}" Value="False">
+                    <Setter TargetName="HiddenText" Property="Text" Value=", 숨김" />
+                </DataTrigger>
+                <!-- 마지막 하나는 지울 수 없다. -->
+                <DataTrigger Binding="{Binding Lists.CanRemove}" Value="False">
+                    <Setter TargetName="DeleteButton" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid x:Name="Card" Margin="20">
+        <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="{DynamicResource WindowRadius}"
+                Effect="{DynamicResource WindowShadow}" />
+        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource EdgeBrush}"
+                BorderThickness="{DynamicResource EdgeThickness}" CornerRadius="{DynamicResource WindowRadius}">
+            <DockPanel x:Name="Page" RenderOptions.ClearTypeHint="Enabled">
+                <Border DockPanel.Dock="Top" Background="{DynamicResource StripBrush}" CornerRadius="{DynamicResource StripRadius}">
+                    <DockPanel Background="Transparent" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource RoundButton}" Margin="0,13,14,6" ToolTip="닫기"
+                                AutomationProperties.Name="닫기" Click="CloseButton_Click">
+                            <Path Style="{StaticResource IconPath}" Data="M0,0 L8,8 M8,0 L0,8" />
+                        </Button>
+                        <TextBlock Text="할 일 목록" FontSize="21" Margin="20,13,10,6" VerticalAlignment="Center" />
+                    </DockPanel>
+                </Border>
+                <ScrollViewer Style="{StaticResource ThinScrollViewer}" Margin="0,4,0,10">
+                    <ItemsControl x:Name="Rows" Margin="14,0" Focusable="False" ItemsSource="{Binding Lists.Items}" ItemTemplate="{StaticResource RowTemplate}" />
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <!-- 할 일이 남은 창을 지우기 전에 묻는 창. 떠 있는 동안 뒤의 Page는 꺼 두어 Tab이 이 안에서만 돈다. -->
+        <Grid x:Name="Prompt" Visibility="Collapsed" RenderOptions.ClearTypeHint="Enabled">
+            <Border Background="{DynamicResource ScrimBrush}" CornerRadius="{DynamicResource WindowRadius}" />
+            <Grid Margin="22,0" VerticalAlignment="Center">
+                <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="{DynamicResource WindowRadius}"
+                        Effect="{DynamicResource MenuShadow}" />
+                <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource EdgeBrush}"
+                        BorderThickness="{DynamicResource EdgeThickness}" CornerRadius="{DynamicResource WindowRadius}">
+                    <c:DeletePrompt x:Name="Question" Margin="18,18,18,16" Kept="HidePrompt" Confirmed="Question_Confirmed" />
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>

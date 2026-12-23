@@ -11,6 +11,7 @@
     <Color x:Key="ButtonHoverColor">#2D2D2D</Color>
     <Color x:Key="ChoiceColor">#202020</Color>
     <Color x:Key="InsetColor">#1C1C1C</Color>
+    <Color x:Key="SegmentColor">#3A3A3A</Color>
     <Color x:Key="InputColor">#1C1C1C</Color>
     <Color x:Key="FieldColor">#1C1C1C</Color>
     <Color x:Key="CheckBoxColor">#1C1C1C</Color>

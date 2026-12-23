@@ -31,11 +31,16 @@ public sealed class MainViewModel : ObservableObject
         Look = new LookViewModel(store, state, settings);
         Palette = new ColorPalette(colors);
         ColorMaker = new ColorMakerViewModel(Palette);
+        DueEditor = new DueEditorViewModel();
         _title = string.IsNullOrWhiteSpace(state.Title) ? DefaultTitle : state.Title;
         _isPinned = state.IsPinned;
 
         foreach (var item in state.Items)
-            Items.Add(Track(new TodoItemViewModel(item.Text, item.IsDone, item.Color)));
+            Items.Add(Track(new TodoItemViewModel(item.Text, item.IsDone, item.Color)
+            {
+                Due = item.Due is { IsValid: true } due ? due : null,
+                DoneOn = item.DoneOn,
+            }));
 
         Palette.Changed += () =>
         {
@@ -74,6 +79,9 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>색을 만들거나 고치는 창의 값.</summary>
     public ColorMakerViewModel ColorMaker { get; }
+
+    /// <summary>마감일과 반복을 정하는 창의 값.</summary>
+    public DueEditorViewModel DueEditor { get; }
 
     public ICommand AddCommand { get; }
     public ICommand DeleteCommand { get; }
@@ -115,6 +123,7 @@ public sealed class MainViewModel : ObservableObject
             if (value == IsOpen)
                 return;
             _store.Update(_ => State.HiddenAt = value ? null : DateTime.UtcNow);
+            UndoOffers = 0;
             OnPropertyChanged();
         }
     }
@@ -124,6 +133,15 @@ public sealed class MainViewModel : ObservableObject
     {
         Look.Detach();
         Palette.Detach();
+    }
+
+    /// <summary>완료한 뒤로 반복하는 날이 다시 온 할 일의 체크를 푼다. 켤 때와 날짜가 바뀔 때 부른다.</summary>
+    public void Renew(DateOnly today)
+    {
+        var offers = UndoOffers;
+        foreach (var item in Items.Where(i => i.IsDone && i.Due is { } due && DueDates.ComesBack(due, i.DoneOn ?? today, today)).ToList())
+            item.IsDone = false;
+        UndoOffers = offers; // 사용자가 한 일이 아니므로 "삭제 취소"를 그대로 둔다.
     }
 
     // ───────── 색깔별로 모아 보기 ─────────
@@ -201,6 +219,7 @@ public sealed class MainViewModel : ObservableObject
         // 맨 위에 하나가 들어가 모두 한 칸씩 밀렸으므로, 지운 것들이 돌아갈 자리도 함께 민다.
         foreach (var deletion in _undoSteps.OfType<Deletion>())
             deletion.Shift++;
+        UndoOffers = 0;
         OnItemsChanged();
     }
 
@@ -235,15 +254,14 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>
     /// "삭제 취소" 버튼으로 되돌릴 수 있는 횟수. 0이면 버튼이 보이지 않는다.
-    /// 방금 지운 것만 센다. 오래전에 지운 것까지 버튼으로 되살아나면 놀랄 수 있기 때문이다. Ctrl+Z는 끝까지 되돌린다.
+    /// 방금 지운 것만 센다. 할 일을 추가하거나 고치거나 체크하면, 또는 창을 숨기면 0이 된다.
+    /// 오래전에 지운 것까지 버튼으로 되살아나면 놀랄 수 있기 때문이다. Ctrl+Z는 끝까지 되돌린다.
     /// </summary>
     public int UndoOffers
     {
         get => _undoOffers;
         private set => Set(ref _undoOffers, value);
     }
-
-    public void WithdrawUndoOffers() => UndoOffers = 0;
 
     private void AddUndoStep(UndoStep step)
     {
@@ -339,9 +357,18 @@ public sealed class MainViewModel : ObservableObject
             if (_filterKey is not null)
                 VisibleItems.Refresh(); // 목록은 항목이 드나드는 것만 알아채므로, 색이 바뀐 것은 직접 알린다.
         }
+        if (e.PropertyName is nameof(TodoItemViewModel.IsDone) or nameof(TodoItemViewModel.Due))
+        {
+            var item = (TodoItemViewModel)sender!;
+            item.DoneOn = item is { IsDone: true, IsRepeating: true } ? DateOnly.FromDateTime(DateTime.Now) : null;
+        }
         // Color처럼 저장된 값에서 계산되는 것이 바뀔 때는 저장하지 않는다.
-        if (e.PropertyName is nameof(TodoItemViewModel.Text) or nameof(TodoItemViewModel.IsDone) or nameof(TodoItemViewModel.ColorKey))
+        if (e.PropertyName is nameof(TodoItemViewModel.Text) or nameof(TodoItemViewModel.IsDone)
+            or nameof(TodoItemViewModel.ColorKey) or nameof(TodoItemViewModel.Due))
+        {
+            UndoOffers = 0;
             OnItemsChanged();
+        }
     }
 
     private void OnItemsChanged()
@@ -350,7 +377,7 @@ public sealed class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(DoneCount));
         _store.Update(_ =>
         {
-            State.Items = [.. Items.Select(i => new TodoItem { Text = i.Text, IsDone = i.IsDone, Color = i.ColorKey })];
+            State.Items = [.. Items.Select(i => new TodoItem { Text = i.Text, IsDone = i.IsDone, Color = i.ColorKey, Due = i.Due, DoneOn = i.DoneOn })];
             State.IsNew = false;
         });
     }

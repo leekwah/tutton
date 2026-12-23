@@ -14,7 +14,7 @@ using Screen = System.Windows.Forms.Screen;
 
 namespace Tutton;
 
-/// <summary>할 일 목록 하나를 보여 주는 창의 동작만 다룬다. 다른 창과 얽힌 일은 <see cref="ListWindows"/>에 맡긴다. 끌기, 숨기기, 위치와 크기, 키보드 포커스, 제목과 할 일 고치기, 색 고르는 창, 모아 보는 줄, 설정 화면.</summary>
+/// <summary>할 일 목록 하나를 보여 주는 창의 동작만 다룬다. 다른 창과 얽힌 일은 <see cref="ListWindows"/>에 맡긴다. 끌기, 숨기기, 위치와 크기, 키보드 포커스, 제목과 할 일 고치기, 색 고르는 창, 마감일을 정하는 창, 모아 보는 줄, 설정 화면.</summary>
 public partial class MainWindow : Window
 {
     private const double KeyboardStep = 16;
@@ -22,19 +22,25 @@ public partial class MainWindow : Window
     /// <summary>새 창과 옆 창의 간격. 옆에 자리가 없으면 Step만큼 비껴 겹친다.</summary>
     private const double NewWindowGap = 16, NewWindowStep = 28;
 
-    /// <summary>지운 뒤에 "삭제 취소"를 보여 주는 시간.</summary>
-    private static readonly TimeSpan UndoOfferTime = TimeSpan.FromSeconds(8);
+    /// <summary>줄을 이만큼 누르고 있으면 마감일을 정하는 창이 뜬다. TodoItemTemplate의 차오르는 시간과 같다.</summary>
+    private static readonly TimeSpan HoldTime = TimeSpan.FromSeconds(0.5);
+
+    /// <summary>누르는 동안 손이 떨려도 봐주는 거리. 끌기로 치는 거리(4)보다 조금 넓다.</summary>
+    private const double HoldSlack = 6;
 
     private readonly MainViewModel _viewModel;
     private readonly StateStore _store;
     private readonly ListWindows _windows;
     private readonly ThemeResources _theme;
     private readonly EnterInput _newTodoInput;
-    private readonly DispatcherTimer _undoOfferTimer = new() { Interval = UndoOfferTime };
     private readonly DispatcherTimer _transparencySaveTimer = new() { Interval = TimeSpan.FromSeconds(0.4) };
+    private readonly DispatcherTimer _holdTimer = new() { Interval = HoldTime };
     private bool _placedByKeyboard;
     private long _bottomRowClickedAt;
     private Point _titlePressedAt;
+    private TodoItemViewModel? _heldItem;
+    private Point _heldAt;
+    private TodoItemViewModel? _dueItem;
     private TodoItemViewModel? _coloringItem;
     private TodoColor? _editingColor;
     private ColorFilter _shownFilter;
@@ -65,10 +71,12 @@ public partial class MainWindow : Window
         _ = new EnterInput(_editBox, () => EndTodoEdit(save: true));
         _viewModel.Items.CollectionChanged += (_, _) => ForgetTyping(InputBox);
         _ = new EnterInput(InputHintBox, SaveHints);
+        _ = new EnterInput(TimeBox, SubmitTime);
+        TimeBox.TextChanged += (_, _) => TimeHint.Visibility = TimeBox.Text.Length == 0 ? Visibility.Visible : Visibility.Hidden;
+        DuePopup.CustomPopupPlacementCallback = BesideWindow;
+        _holdTimer.Tick += HoldTimer_Tick;
         _ = new EnterInput(EmptyHintBox, SaveHints);
         viewModel.Settings.Update.PropertyChanged += Update_PropertyChanged;
-        viewModel.PropertyChanged += ViewModel_PropertyChanged;
-        _undoOfferTimer.Tick += UndoOfferTimer_Tick;
         _transparencySaveTimer.Tick += (_, _) => SaveTransparency();
         // Slider가 누른 자리로 손잡이를 옮기면서 이벤트를 끝내므로, 끝난 이벤트도 받겠다고 해야(true) 온다.
         TransparencySlider.AddHandler(PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler(TransparencySlider_Pressed), true);
@@ -175,13 +183,14 @@ public partial class MainWindow : Window
     {
         FontPopup.IsOpen = false;
         ColorPopup.IsOpen = false;
+        DuePopup.IsOpen = false;
         WindowsMenu.IsOpen = false;
     }
 
     protected override void OnClosed(EventArgs e)
     {
-        _undoOfferTimer.Stop();
         _transparencySaveTimer.Stop();
+        _holdTimer.Stop();
         _viewModel.Look.Changed -= ApplyLook;
         _viewModel.Settings.Update.PropertyChanged -= Update_PropertyChanged;
         base.OnClosed(e);
@@ -201,15 +210,15 @@ public partial class MainWindow : Window
     {
         var action = _windows.HasOtherOpen(_viewModel) || _viewModel.Settings.ClosesToTray ? "이 창 숨기기"
             : _viewModel.Settings.AsksOnClose ? "닫기" : "종료";
-        ((Button)sender).ToolTip = $"{action}\nShift+클릭: 모두 숨기기";
+        ((Button)sender).ToolTip = $"{action} (Ctrl+W)\nShift+클릭: 모두 숨기기";
     }
 
     // ───────── 창 메뉴 ─────────
 
     private void WindowsMenu_Opened(object? sender, EventArgs e)
     {
-        // Popup은 왼쪽 끝을 맞추므로 너비의 차이만큼 옮긴다.
-        WindowsMenu.HorizontalOffset = TitleButtons.ActualWidth - WindowsPanel.Width;
+        // Popup은 왼쪽 끝을 맞추므로 너비의 차이의 반만큼 옮겨 버튼 가운데에 맞춘다.
+        WindowsMenu.HorizontalOffset = (WindowsButton.ActualWidth - WindowsPanel.Width) / 2 - WindowsPanel.Margin.Left;
         NewWindowItem.Focus();
     }
 
@@ -230,27 +239,34 @@ public partial class MainWindow : Window
         _windows.OpenNew(_viewModel);
     }
 
-    private void HideAllItem_Click(object sender, RoutedEventArgs e) => _windows.HideAll();
-
-    private void TidyItem_Click(object sender, RoutedEventArgs e)
+    /// <summary>X와 같은 일을 한다. 할 일은 그대로 있다.</summary>
+    private void CloseItem_Click(object sender, RoutedEventArgs e)
     {
         ClosePopups();
-        _windows.Tidy(_viewModel);
+        Close();
+    }
+
+    private void HideAllItem_Click(object sender, RoutedEventArgs e) => _windows.HideAll();
+
+    private void ListsItem_Click(object sender, RoutedEventArgs e) => OpenLists();
+
+    private void OpenLists()
+    {
+        ClosePopups();
+        _windows.OpenLists(_viewModel);
     }
 
     /// <summary>할 일이 남아 있을 때만 묻는다.</summary>
     private void DeleteWindowItem_Click(object sender, RoutedEventArgs e)
     {
         ClosePopups();
-        var count = _viewModel.Items.Count;
-        if (count == 0)
+        if (_viewModel.Items.Count == 0)
         {
             _windows.Delete(_viewModel, opensNext: true);
             return;
         }
-        DeleteQuestion.Text = $"'{_viewModel.Title}' 창을 지울까요?";
-        DeleteWarning.Text = $"할 일 {count}개도 함께 지워지고\n되돌릴 수 없어요.";
-        ShowPrompt(DeletePanel, KeepListButton);
+        DeletePanel.Ask(_viewModel);
+        ShowPrompt(DeletePanel, DeletePanel.First);
     }
 
     // ───────── 묻는 창 ─────────
@@ -293,13 +309,13 @@ public partial class MainWindow : Window
         _windows.Exit();
     }
 
-    private void KeepListButton_Click(object sender, RoutedEventArgs e)
+    private void DeletePanel_Kept()
     {
         HidePrompt();
         FocusPage();
     }
 
-    private void DeleteListChoice_Click(object sender, RoutedEventArgs e)
+    private void DeletePanel_Confirmed()
     {
         HidePrompt(); // 그사이 다른 목록이 모두 지워졌으면 마지막 하나라서 지워지지 않는다.
         _windows.Delete(_viewModel, opensNext: true);
@@ -508,7 +524,11 @@ public partial class MainWindow : Window
     private void TodoItems_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         // 체크, 삭제 버튼, 입력칸은 이 이벤트를 먼저 처리해서 여기까지 오지 않는다.
-        if (e.ClickCount != 2 || RowIndexOf(e.OriginalSource) is not (>= 0 and var index))
+        if (RowIndexOf(e.OriginalSource) is not (>= 0 and var index))
+            return;
+        if (e.ClickCount == 1)
+            BeginHold(ItemAt(index), e.GetPosition(this));
+        if (e.ClickCount != 2)
             return;
         e.Handled = true;
         BeginTodoEdit(index);
@@ -617,7 +637,7 @@ public partial class MainWindow : Window
     /// Ctrl+Z가 할 일을 되살릴 차례인지. 글자를 고치는 중이면 글자 되돌리기에 양보한다.
     /// 새 할 일 입력칸은 할 일을 지운 뒤로 글자를 쓰지 않았을 때만(되돌릴 글자가 없을 때만) 할 일을 되살린다.
     /// </summary>
-    private bool UndoesDelete => TodoPage.IsVisible && Page.IsEnabled && !ColorPopup.IsOpen
+    private bool UndoesDelete => TodoPage.IsVisible && Page.IsEnabled && !ColorPopup.IsOpen && !DuePopup.IsOpen
         && (Keyboard.FocusedElement is not TextBox box
             || (box == InputBox && !InputBox.CanUndo && !_newTodoInput.IsComposing));
 
@@ -627,23 +647,6 @@ public partial class MainWindow : Window
             FocusRowLater(index);
         else if (UndoButton.IsKeyboardFocused)
             InputBox.Focus(); // 버튼이 곧 사라진다.
-    }
-
-    /// <summary>지우거나 되돌릴 때마다 시간을 처음부터 다시 잰다.</summary>
-    private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName != nameof(MainViewModel.UndoOffers))
-            return;
-        _undoOfferTimer.Stop();
-        if (_viewModel.UndoOffers > 0)
-            _undoOfferTimer.Start();
-    }
-
-    /// <summary>누르려는 참이거나 색 고르는 창에 가려져 있으면 없애지 않고 한 번 더 기다린다.</summary>
-    private void UndoOfferTimer_Tick(object? sender, EventArgs e)
-    {
-        if (!UndoButton.IsMouseOver && !UndoButton.IsKeyboardFocused && !ColorPopup.IsOpen)
-            _viewModel.WithdrawUndoOffers();
     }
 
     /// <summary>입력칸이 기억하는 글자 되돌리기 기록을 비운다.</summary>
@@ -888,7 +891,7 @@ public partial class MainWindow : Window
     {
         IsKeyboardMode = true;
 
-        if (e.Key == Key.F2 && !Prompt.IsVisible && !ColorPopup.IsOpen)
+        if (e.Key == Key.F2 && !Prompt.IsVisible && !ColorPopup.IsOpen && !DuePopup.IsOpen)
         {
             // 할 일에 포커스가 있으면 그 할 일을, 아니면 제목을 고친다.
             if (RowIndexOf(Keyboard.FocusedElement) is >= 0 and var index)
@@ -905,6 +908,19 @@ public partial class MainWindow : Window
         else if (e.Key == Key.N && Keyboard.Modifiers == ModifierKeys.Control && !Prompt.IsVisible)
         {
             OpenNew();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.W && Keyboard.Modifiers == ModifierKeys.Control && !Prompt.IsVisible)
+        {
+            // 창이 숨으면 다음 창이 포커스를 받으므로, 누르고 있는 동안의 반복까지 받으면 창이 줄줄이 닫힌다.
+            if (!e.IsRepeat)
+                Close();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.L && Keyboard.Modifiers == ModifierKeys.Control && !Prompt.IsVisible)
+        {
+            if (!e.IsRepeat)
+                OpenLists();
             e.Handled = true;
         }
 
@@ -1078,13 +1094,7 @@ public partial class MainWindow : Window
         ColorChoices.ItemsSource = colors.Select(c => new ColorChoice(c, c == item.Color))
             .Append(new ColorChoice(null, IsAdd: true))
             .ToList();
-        ColorName.Text = item.Color?.Name ?? "";
-    }
-
-    private void ColorPanel_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
-    {
-        if (e.NewFocus is Button { DataContext: ColorChoice choice })
-            ColorName.Text = choice.Color is null ? choice.Name : $"{choice.Name} · 우클릭하면 고치기";
+        ColorDeletedNote.Visibility = Visibility.Collapsed;
     }
 
     /// <summary>MouseEnter가 아니라 MouseMove라서, 창이 커서 밑에 떴다는 이유만으로 고르던 색이 바뀌지 않는다.</summary>
@@ -1135,7 +1145,7 @@ public partial class MainWindow : Window
         var index = 1 + _viewModel.Palette.IndexOf(color); // 맨 앞은 "색 없음"이다.
         _viewModel.DeleteColor(color);
         ReturnToChoices(index); // 뒤에 있던 색이나 "+"가 그 자리로 온다.
-        ColorName.Text = "지웠어요 · Ctrl+Z로 되돌리기";
+        ColorDeletedNote.Visibility = Visibility.Visible;
     }
 
     private void UndoDeleteColor()
@@ -1229,6 +1239,234 @@ public partial class MainWindow : Window
     {
         if (_editingColor is { } editing)
             DeleteColor(editing);
+    }
+
+    // ───────── 마감일과 반복 ─────────
+
+    /// <summary>
+    /// 줄을 누르기 시작했다. 떼거나 움직이는 것을 창 밖에서도 알 수 있게 마우스를 잡아 둔다.
+    /// SubTree로 잡으면 줄마다 마우스가 올라가 있는지(IsMouseOver)는 그대로 알 수 있다.
+    /// </summary>
+    private void BeginHold(TodoItemViewModel item, Point at)
+    {
+        if (!Mouse.Capture(TodoItems, CaptureMode.SubTree))
+            return;
+        _heldItem = item;
+        _heldAt = at;
+        item.IsHeld = true;
+        _holdTimer.Start();
+    }
+
+    private void EndHold()
+    {
+        _holdTimer.Stop();
+        if (_heldItem is not { } item)
+            return;
+        _heldItem = null;
+        item.IsHeld = false;
+    }
+
+    private void HoldTimer_Tick(object? sender, EventArgs e)
+    {
+        var item = _heldItem;
+        EndHold();
+        if (item is not null)
+            OpenDuePopup(item);
+    }
+
+    private void TodoItems_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (_heldItem is null)
+            return;
+        if ((e.GetPosition(this) - _heldAt).Length > HoldSlack)
+            TodoItems.ReleaseMouseCapture();
+    }
+
+    private void TodoItems_MouseLeftButtonUp(object sender, MouseButtonEventArgs e) => TodoItems.ReleaseMouseCapture();
+
+    /// <summary>손을 뗐을 때, 움직였을 때, 다른 앱으로 넘어갔을 때가 모두 이곳을 지난다.</summary>
+    private void TodoItems_LostMouseCapture(object sender, MouseEventArgs e)
+    {
+        if (e.OriginalSource != TodoItems)
+            return; // 체크나 삭제 버튼을 누르고 뗀 것이다.
+        EndHold();
+        DuePopup.StaysOpen = false;
+    }
+
+    /// <param name="repeats">마감일과 반복 중 어느 쪽으로 열지. null이면 이미 정해 둔 쪽이고, 정한 것이 없으면 마감일이다.</param>
+    private void OpenDuePopup(TodoItemViewModel item, bool? repeats = null)
+    {
+        if (TodoItems.ItemContainerGenerator.ContainerFromItem(item) is not FrameworkElement row)
+            return;
+        _dueItem = item;
+        item.IsPicked = true;
+        _viewModel.DueEditor.Start(item, DateOnly.FromDateTime(DateTime.Now));
+        if (repeats is { } chosen)
+            _viewModel.DueEditor.Repeats = chosen;
+        ShowTimes(false);
+        DuePopup.PlacementTarget = row;
+        // 아직 누르고 있으면 손을 떼는 것도 바깥을 누른 것으로 보고 닫힌다. 뗄 때까지는 닫히지 않게 해 둔다.
+        DuePopup.StaysOpen = Mouse.LeftButton == MouseButtonState.Pressed;
+        DuePopup.IsOpen = true;
+        // 마우스로 열었으면 어느 버튼에도 테두리가 생기지 않게 창 자체에 포커스를 둔다. Esc와 Tab은 여기서도 된다.
+        if (IsKeyboardMode)
+            (_viewModel.DueEditor.Repeats ? RepeatsButton : OnceButton).Focus();
+        else
+            DuePanel.Focus();
+    }
+
+    /// <summary>창의 오른쪽, 왼쪽, 줄의 아래 중에서 화면에 가장 많이 들어가는 곳. WPF가 차례로 재 보고 고른다. 크기는 모두 실제 픽셀이다. popup에는 그림자를 그릴 여백(Shadow)이 들어 있지 않다.</summary>
+    private CustomPopupPlacement[] BesideWindow(Size popup, Size row, Point offset)
+    {
+        const double Gap = 8, Shadow = 14, Raise = 20;
+        if (DuePopup.PlacementTarget is not FrameworkElement target || !target.IsDescendantOf(Card))
+            return [];
+        var scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        var left = -target.TranslatePoint(new Point(), Card).X * scale;
+        var top = -(Raise + Shadow) * scale;
+        return
+        [
+            new(new Point(left + (Card.ActualWidth + Gap - Shadow) * scale, top), PopupPrimaryAxis.Vertical),
+            new(new Point(left - popup.Width - (Gap + Shadow) * scale, top), PopupPrimaryAxis.Vertical),
+            new(new Point(row.Width - popup.Width - Shadow * scale, row.Height - Shadow * scale), PopupPrimaryAxis.Horizontal),
+        ];
+    }
+
+    /// <summary>저장하지 않고 닫아도 이곳을 지난다. 할 일은 저장할 때만 바뀌므로 되돌릴 것이 없다.</summary>
+    private void DuePopup_Closed(object? sender, EventArgs e)
+    {
+        if (_dueItem is not { } item)
+            return;
+        _dueItem = null;
+        item.IsPicked = false;
+    }
+
+    private void CloseDuePopup()
+    {
+        var item = _dueItem;
+        DuePopup.IsOpen = false;
+        if (item is not null)
+            FocusRow(TodoItems.Items.IndexOf(item));
+    }
+
+    private void SaveDueButton_Click(object sender, RoutedEventArgs e) => SaveDue();
+
+    private void SaveDue()
+    {
+        if (_dueItem is not { } item || _viewModel.DueEditor.Result is not { } due)
+            return;
+        item.Due = due;
+        CloseDuePopup();
+    }
+
+    private void RemoveDueButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_dueItem is { } item)
+            item.Due = null;
+        CloseDuePopup();
+    }
+
+    private void CancelDueButton_Click(object sender, RoutedEventArgs e) => CloseDuePopup();
+
+    private void ColorDueButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_coloringItem is not { } item)
+            return;
+        ColorPopup.IsOpen = false;
+        OpenDuePopup(item, repeats: sender == ColorRepeatButton);
+    }
+
+    private void DuePanel_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && TimeList.IsVisible)
+            ShowTimes(false);
+        else if (e.Key == Key.Escape)
+            CloseDuePopup();
+        else if (e.Key is Key.Up or Key.Down && TimeBox.IsKeyboardFocused)
+        {
+            _viewModel.DueEditor.MoveTime(e.Key == Key.Down ? 1 : -1);
+            TimeBox.CaretIndex = TimeBox.Text.Length;
+            ShowTimes(true);
+        }
+        else
+            return;
+        e.Handled = true;
+    }
+
+    /// <summary>달력에서 고르면 달력이 접히면서 누른 버튼도 사라진다. 키보드로 이어서 쓸 수 있게 달력을 펼친 칸으로 돌아간다.</summary>
+    private void DuePanel_Click(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is not Button { DataContext: CalendarDay })
+            return;
+        var field = _viewModel.DueEditor.PicksStart ? StartButton : _viewModel.DueEditor.PicksEnd ? EndButton : null;
+        field?.Focus();
+    }
+
+    private void ClearEndButton_Click(object sender, RoutedEventArgs e)
+    {
+        _viewModel.DueEditor.ClearEnd();
+        EndButton.Focus();
+    }
+
+    // 시간 칸에 포커스가 있는 동안 칸 위에 목록을 보여 준다. 목록을 눌러도 포커스는 칸에 남는다.
+
+    private void TimeBox_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) => ShowTimes(true);
+
+    private void TimeBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        ShowTimes(false);
+        _viewModel.DueEditor.TidyTime();
+    }
+
+    private void DuePanel_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (TimeBox.IsMouseOver)
+            ShowTimes(true); // 이미 포커스가 있으면 GotKeyboardFocus가 오지 않는다.
+        else if (!TimeList.IsMouseOver)
+            ShowTimes(false);
+    }
+
+    private void ShowTimes(bool show)
+    {
+        TimeList.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (!show)
+            return;
+        TimeList.UpdateLayout(); // 줄의 높이를 알아야 스크롤할 수 있다.
+        TimeScroll.ScrollToVerticalOffset(TimeScroll.ExtentHeight / _viewModel.DueEditor.Times.Count * _viewModel.DueEditor.NearestTime);
+    }
+
+    private void TimeItem_Click(object sender, RoutedEventArgs e)
+    {
+        _viewModel.DueEditor.TimeText = (string)((Button)sender).Content;
+        TimeBox.CaretIndex = TimeBox.Text.Length;
+        ShowTimes(false);
+    }
+
+    private void ClearTimeButton_Click(object sender, RoutedEventArgs e)
+    {
+        _viewModel.DueEditor.TimeText = "";
+        ShowTimes(false);
+    }
+
+    private void SubmitTime()
+    {
+        ShowTimes(false);
+        _viewModel.DueEditor.TidyTime();
+        SaveDue();
+    }
+
+    /// <summary>자세한 일정을 줄의 오른쪽 끝 아래에 맞춘다. 아래에 자리가 없으면 위에 둔다.</summary>
+    public static readonly CustomPopupPlacementCallback UnderRightEnd = (tip, row, _) =>
+    [
+        new(new Point(row.Width - tip.Width, row.Height - 8), PopupPrimaryAxis.Horizontal),
+        new(new Point(row.Width - tip.Width, 8 - tip.Height), PopupPrimaryAxis.Horizontal),
+    ];
+
+    /// <summary>"내일"이나 "2일 지남"은 시간이 지나면 달라지므로 보여 주기 직전에 다시 만든다.</summary>
+    private void TodoRow_ToolTipOpening(object sender, ToolTipEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: TodoItemViewModel item })
+            item.RefreshDueText();
     }
 
     // ───────── 글꼴 목록 ─────────

@@ -28,6 +28,13 @@ public sealed class TodoLists : ObservableObject
     /// <summary>모두 숨어 있을 때 열 목록. 가장 나중에 숨긴 것이다.</summary>
     public MainViewModel LastHidden => _items.MaxBy(l => l.State.HiddenAt ?? DateTime.MinValue)!;
 
+    /// <summary>모든 목록에서 반복하는 날이 다시 온 할 일의 체크를 푼다.</summary>
+    public void Renew(DateOnly today)
+    {
+        foreach (var list in _items)
+            list.Renew(today);
+    }
+
     /// <summary>빈 목록을 만든다. 테마와 창의 크기는 <paramref name="like"/>에서 가져오고, 그 뒤로는 따로 바뀐다.</summary>
     public MainViewModel Add(MainViewModel like)
     {

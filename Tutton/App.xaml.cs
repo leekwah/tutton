@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Tutton.Services;
 using Tutton.ViewModels;
 
@@ -46,7 +47,7 @@ public partial class App : Application
         windows.Exited += Shutdown; // ShutdownMode가 OnExplicitShutdown이라 창이 닫혀도 저절로 끝나지 않는다.
         _tray = new TrayIcon(
             windows: () => [.. lists.Items.Select(l => new TrayWindow(l.Title, ColorOf(l.Look.Back), !l.IsOpen, () => windows.Show(l)))],
-            openHidden: windows.OpenHidden, hideAll: windows.HideAll, openNew: () => windows.OpenNew(), tidy: () => windows.Tidy(),
+            openHidden: windows.OpenHidden, hideAll: windows.HideAll, openNew: () => windows.OpenNew(), openLists: () => windows.OpenLists(),
             isTransparent: () => settings.Transparency > 0,
             resetTransparency: () =>
             {
@@ -64,12 +65,34 @@ public partial class App : Application
         // 신호는 스레드 풀에서 오므로 UI 스레드로 넘긴다.
         _instance.OnShowRequested(() => Dispatcher.BeginInvoke(windows.ShowAll));
 
+        RenewDaily(lists);
         windows.ShowAll();
 
         _ = _updater.CleanUpAsync(); // 새 앱이 여기까지 켜졌으니 이전 exe는 필요 없다.
 
         if (store.BackupPath is { } backup)
             _tray.Notify("저장 파일이 손상되어 새 목록으로 시작합니다", $"기존 파일은 {Path.GetFileName(backup)}로 남겨 두었습니다.");
+    }
+
+    /// <summary>
+    /// 지금과 날짜가 바뀔 때마다 반복하는 할 일의 체크를 푼다.
+    /// 자정까지 한 번에 기다리지 않는 이유: 그사이 PC가 절전에 들어가거나 시계가 바뀌면 자정을 놓친다.
+    /// </summary>
+    private static void RenewDaily(TodoLists lists)
+    {
+        DateOnly? renewed = null;
+        void Renew()
+        {
+            var today = DateOnly.FromDateTime(DateTime.Now);
+            if (today == renewed)
+                return;
+            renewed = today;
+            lists.Renew(today);
+        }
+        Renew();
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        timer.Tick += (_, _) => Renew();
+        timer.Start();
     }
 
     /// <summary>WPF의 색을 트레이 메뉴에서 쓰는 WinForms의 색으로 바꾼다.</summary>

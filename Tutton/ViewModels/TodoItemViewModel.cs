@@ -1,3 +1,6 @@
+using Tutton.Models;
+using Tutton.Services;
+
 namespace Tutton.ViewModels;
 
 public sealed class TodoItemViewModel(string text, bool isDone = false, string? colorKey = null) : ObservableObject
@@ -7,6 +10,9 @@ public sealed class TodoItemViewModel(string text, bool isDone = false, string? 
     private string? _colorKey = colorKey;
     private TodoColor? _color;
     private bool _isEditing;
+    private bool _isHeld;
+    private bool _isPicked;
+    private Due? _due;
 
     /// <summary>할 일의 내용. 고치면서 모두 지우면 실수로 보고 원래 내용을 그대로 둔다.</summary>
     public string Text
@@ -25,6 +31,20 @@ public sealed class TodoItemViewModel(string text, bool isDone = false, string? 
     {
         get => _isEditing;
         set => Set(ref _isEditing, value);
+    }
+
+    /// <summary>마우스로 꾹 누르고 있는 중인지. 줄이 차오르는 모습을 보여 주는 데만 쓴다.</summary>
+    public bool IsHeld
+    {
+        get => _isHeld;
+        set => Set(ref _isHeld, value);
+    }
+
+    /// <summary>이 할 일의 마감일을 정하는 창이 떠 있는지. 어느 줄의 창인지 테두리로 보여 준다.</summary>
+    public bool IsPicked
+    {
+        get => _isPicked;
+        set => Set(ref _isPicked, value);
     }
 
     public bool IsDone
@@ -55,6 +75,35 @@ public sealed class TodoItemViewModel(string text, bool isDone = false, string? 
 
     public bool HasColor => _color is not null;
 
-    /// <summary>화면 읽기 프로그램이 읽는 이름. 색을 보지 못해도 구분할 수 있게 색 이름을 붙인다.</summary>
-    public string AccessibleName => _color is null ? Text : $"{Text}, {_color.Name}";
+    /// <summary>마감일이나 반복. 정하지 않았으면 null. 저장되는 값이다.</summary>
+    public Due? Due
+    {
+        get => _due;
+        set
+        {
+            if (!Set(ref _due, value))
+                return;
+            OnPropertyChanged(nameof(HasDue));
+            OnPropertyChanged(nameof(IsRepeating));
+            OnPropertyChanged(nameof(AccessibleName));
+        }
+    }
+
+    /// <summary>반복하는 할 일을 완료한 날. MainViewModel이 맞춰 준다. 저장되는 값이다.</summary>
+    public DateOnly? DoneOn { get; set; }
+
+    public bool HasDue => _due is not null;
+    public bool IsRepeating => _due is { IsRepeating: true };
+
+    /// <summary>"내일, 12.24 목요일 오후 3:00까지"처럼 풀어 쓴 일정. 시간이 지나면 달라지므로 보여 주기 직전에 <see cref="RefreshDueText"/>를 부른다.</summary>
+    public string DueText => _due is null ? "" : DueDates.Describe(_due, IsDone, DateTime.Now);
+
+    public void RefreshDueText()
+    {
+        OnPropertyChanged(nameof(DueText));
+        OnPropertyChanged(nameof(AccessibleName));
+    }
+
+    /// <summary>화면 읽기 프로그램이 읽는 이름. 색과 표시를 보지 못해도 알 수 있게 색 이름과 일정을 붙인다.</summary>
+    public string AccessibleName => string.Join(", ", new[] { Text, _color?.Name, DueText }.Where(s => !string.IsNullOrEmpty(s)));
 }

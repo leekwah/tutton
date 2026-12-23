@@ -18,6 +18,9 @@ public sealed class TodoColor
 public sealed record ColorChoice(TodoColor? Color, bool IsCurrent = false, bool IsAdd = false)
 {
     public string Name => IsAdd ? "색 추가" : Color?.Name ?? "색 없음";
+
+    /// <summary>마우스를 올려 두면 나오는 설명. 색은 보면 알 수 있으므로 이름 대신 할 수 있는 일을 적는다.</summary>
+    public string Hint => Color is null ? Name : "우클릭하면 고치기";
 }
 
 /// <summary>모아 볼 수 있는 색 하나. Color가 null이면 "전체"다.</summary>

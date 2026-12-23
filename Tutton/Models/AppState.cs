@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Tutton.Models;
 
 /// <summary>data.json에 그대로 저장되는 앱의 전체 상태.</summary>
@@ -82,6 +84,37 @@ public sealed class TodoItem
 
     /// <summary>칠한 색의 <see cref="SavedColor.Key"/>. 색이 없으면 null.</summary>
     public string? Color { get; set; }
+
+    /// <summary>마감일이나 반복. 정하지 않았으면 null.</summary>
+    public Due? Due { get; set; }
+
+    /// <summary>반복하는 할 일을 완료한 날. 다음 반복하는 날이 되면 체크를 푸는 데 쓴다. 그 밖에는 null.</summary>
+    public DateOnly? DoneOn { get; set; }
+}
+
+/// <summary>
+/// 할 일의 마감일이나 반복. <see cref="Days"/>가 비어 있으면 <see cref="Date"/>까지 한 번 하는 일이고,
+/// 있으면 <see cref="Start"/>부터 그 요일마다 하는 일이다. 고칠 때는 새로 만들어 통째로 바꾼다.
+/// </summary>
+public sealed record Due
+{
+    public DateOnly? Date { get; init; }
+
+    /// <summary>정하지 않았으면 null. 마감일과 반복에 모두 쓴다.</summary>
+    public TimeOnly? Time { get; init; }
+
+    public IReadOnlyList<DayOfWeek> Days { get; init; } = [];
+    public DateOnly? Start { get; init; }
+
+    /// <summary>반복이 끝나는 날. 계속하면 null.</summary>
+    public DateOnly? End { get; init; }
+
+    [JsonIgnore]
+    public bool IsRepeating => Days.Count > 0;
+
+    /// <summary>파일을 직접 고치다가 날짜가 빠졌을 수 있다. 그런 것은 정하지 않은 것으로 본다.</summary>
+    [JsonIgnore]
+    public bool IsValid => Days is not null && (IsRepeating ? Start : Date) is not null;
 }
 
 public sealed class SavedColor

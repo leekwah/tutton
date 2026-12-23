@@ -7,16 +7,16 @@ using Tutton.ViewModels;
 
 namespace Tutton;
 
-/// <summary>모든 창의 목록. 숨긴 창도 다시 열지 않고 지울 수 있다. 여는 동안에만 있고 자리와 크기는 저장하지 않는다.</summary>
-public partial class TidyWindow : Window
+/// <summary>모든 창의 목록. 눌러서 열고, 숨긴 창도 다시 열지 않고 지울 수 있다. 여는 동안에만 있고 자리와 크기는 저장하지 않는다.</summary>
+public partial class ListsWindow : Window
 {
     private readonly ListWindows _windows;
     private readonly LookViewModel _look;
     private readonly ThemeResources _theme;
-    private FrameworkElement? _question;
+    private MainViewModel? _asked;
 
     /// <param name="look">따라 할 창의 테마.</param>
-    public TidyWindow(ListWindows windows, LookViewModel look)
+    public ListsWindow(ListWindows windows, LookViewModel look)
     {
         _windows = windows;
         _look = look;
@@ -50,46 +50,51 @@ public partial class TidyWindow : Window
 
     private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();
 
-    private void Open_Click(object sender, RoutedEventArgs e) => _windows.Show(ListOf(sender));
+    private void Open_Click(object sender, RoutedEventArgs e)
+    {
+        var list = ListOf(sender);
+        Close(); // 고르면 할 일이 끝난 창이다. 먼저 닫아야 연 창이 포커스를 받는다.
+        _windows.Show(list);
+    }
 
+    /// <summary>할 일이 남아 있을 때만 묻는다.</summary>
     private void Delete_Click(object sender, RoutedEventArgs e)
     {
         var list = ListOf(sender);
-        HideQuestion();
         if (list.Items.Count == 0)
         {
             Delete(list);
             return;
         }
-        var row = (ContentPresenter)Rows.ItemContainerGenerator.ContainerFromItem(list);
-        _question = (FrameworkElement)row.ContentTemplate.FindName("Question", row);
-        _question.Visibility = Visibility.Visible;
-        _question.UpdateLayout();
-        _question.BringIntoView();
-        ((Button)row.ContentTemplate.FindName("KeepButton", row)).Focus();
+        _asked = list;
+        Question.Ask(list);
+        Prompt.Visibility = Visibility.Visible;
+        Page.IsEnabled = false;
+        Question.First.Focus();
     }
 
-    private void Keep_Click(object sender, RoutedEventArgs e)
+    private void Question_Confirmed()
     {
-        HideQuestion();
-        FocusFirst();
+        var list = _asked!;
+        HidePrompt();
+        Delete(list);
     }
 
-    private void ConfirmDelete_Click(object sender, RoutedEventArgs e) => Delete(ListOf(sender));
+    /// <summary>묻는 창을 닫고 물어보게 한 "지우기"로 돌아간다.</summary>
+    private void HidePrompt()
+    {
+        Prompt.Visibility = Visibility.Collapsed;
+        Page.IsEnabled = true;
+        if (Rows.ItemContainerGenerator.ContainerFromItem(_asked) is ContentPresenter row)
+            ((Button)row.ContentTemplate.FindName("DeleteButton", row)).Focus();
+        _asked = null;
+    }
 
-    /// <summary>화면에 남은 창이 없어도 숨긴 창을 열지 않는다. 숨긴 채로 정리하려고 연 창이다.</summary>
+    /// <summary>화면에 남은 창이 없어도 숨긴 창을 열지 않는다. 숨긴 채로 지우려고 연 창이다.</summary>
     private void Delete(MainViewModel list)
     {
-        HideQuestion();
         _windows.Delete(list, opensNext: false);
         FocusFirst();
-    }
-
-    private void HideQuestion()
-    {
-        if (_question is not null)
-            _question.Visibility = Visibility.Collapsed;
-        _question = null;
     }
 
     private void FocusFirst() => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
@@ -102,10 +107,15 @@ public partial class TidyWindow : Window
     {
         if (e.Key == Key.Escape)
         {
-            if (_question is null)
-                Close();
+            if (Prompt.IsVisible)
+                HidePrompt();
             else
-                Keep_Click(this, e);
+                Close();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.W && Keyboard.Modifiers == ModifierKeys.Control && !e.IsRepeat && !Prompt.IsVisible)
+        {
+            Close();
             e.Handled = true;
         }
         base.OnKeyDown(e);

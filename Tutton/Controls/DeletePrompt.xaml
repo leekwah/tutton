@@ -1,0 +1,13 @@
+<!--
+    할 일이 남은 창을 지우기 전에 묻는 내용. MainWindow와 ListsWindow의 묻는 창에 똑같이 들어간다.
+    UserControl은 처음 그려진 뒤에야 안의 버튼이 생겨서 뜨자마자 포커스를 줄 수 없다. 그래서 StackPanel을 바로 쓴다.
+-->
+<StackPanel x:Class="Tutton.Controls.DeletePrompt"
+            xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <TextBlock x:Name="Question" TextAlignment="Center" TextWrapping="Wrap" />
+    <TextBlock x:Name="Warning" Margin="0,4,0,0" TextAlignment="Center" TextWrapping="Wrap"
+               Foreground="{DynamicResource DoneTextBrush}" />
+    <Button x:Name="KeepChoice" Style="{StaticResource ChoiceButton}" Margin="0,14,0,0" Content="취소" Click="KeepChoice_Click" />
+    <Button Style="{StaticResource ChoiceButton}" Margin="0,10,0,0" Content="지우기" Click="DeleteChoice_Click" />
+</StackPanel>

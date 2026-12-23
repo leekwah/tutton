@@ -371,6 +371,215 @@
         </Setter>
     </Style>
 
+    <!-- ───────── 마감일과 반복 ───────── -->
+
+    <!-- 할 일이 마감일(짧은 선)이나 반복(도는 화살표)인 것을 알리는 표시. 색은 부모의 글자색을 따른다. -->
+    <Style x:Key="RepeatMark" TargetType="Path">
+        <Setter Property="Data" Value="M9,3.6 A4.2,4.2 0 1 0 9.2,5.6 M9.2,0.8 V3.7 H6.3" />
+        <Setter Property="Width" Value="10" />
+        <Setter Property="Height" Value="10" />
+        <Setter Property="Stroke" Value="{Binding (TextElement.Foreground), RelativeSource={RelativeSource Self}}" />
+        <Setter Property="StrokeThickness" Value="1.5" />
+        <Setter Property="StrokeStartLineCap" Value="Round" />
+        <Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+    </Style>
+
+    <!-- 둘 중 하나를 고르는 칸. 들어간 홈 안에서 고른 쪽만 올라온다. -->
+    <Style x:Key="SegmentButton" TargetType="RadioButton">
+        <Setter Property="Height" Value="30" />
+        <Setter Property="Foreground" Value="{DynamicResource DoneTextBrush}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource QuietFocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Grid Background="Transparent">
+                        <Grid x:Name="Raised" Visibility="Collapsed">
+                            <Border Background="{DynamicResource SegmentBrush}" CornerRadius="{DynamicResource MenuItemRadius}"
+                                    Effect="{DynamicResource RaisedShadow}" />
+                            <Border Background="{DynamicResource SegmentBrush}" CornerRadius="{DynamicResource MenuItemRadius}" />
+                        </Grid>
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Raised" Property="Visibility" Value="Visible" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                            <Setter Property="FontWeight" Value="Bold" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 반복할 요일. 여러 개를 켤 수 있다. -->
+    <Style x:Key="DayToggle" TargetType="ToggleButton">
+        <Setter Property="Width" Value="34" />
+        <Setter Property="Height" Value="34" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="AutomationProperties.Name" Value="{Binding FullName}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="Face" Background="{DynamicResource ChoiceBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="17">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Face" Property="Background" Value="{DynamicResource HoverBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Face" Property="Background" Value="{DynamicResource AccentBrush}" />
+                            <Setter TargetName="Face" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource SurfaceBrush}" />
+                            <Setter Property="FontWeight" Value="Bold" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 달력의 하루. 오늘은 고리로, 고른 날은 채워서 보인다. -->
+    <Style x:Key="CalendarDayButton" TargetType="Button">
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource QuietFocusRing}" />
+        <Setter Property="IsEnabled" Value="{Binding IsEnabled}" />
+        <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Face" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="14">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding IsToday}" Value="True">
+                            <Setter TargetName="Face" Property="BorderBrush" Value="{DynamicResource DoneTextBrush}" />
+                        </DataTrigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Face" Property="Background" Value="{DynamicResource HoverBrush}" />
+                        </Trigger>
+                        <DataTrigger Binding="{Binding IsPicked}" Value="True">
+                            <Setter TargetName="Face" Property="Background" Value="{DynamicResource AccentBrush}" />
+                            <Setter TargetName="Face" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource SurfaceBrush}" />
+                            <Setter Property="FontWeight" Value="Bold" />
+                        </DataTrigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Face" Property="Opacity" Value="0.35" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 달력의 이전 달과 다음 달. Tag에 화살표의 모양을 적는다. -->
+    <Style x:Key="MonthButton" TargetType="Button">
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource QuietFocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Face" Background="Transparent" CornerRadius="{DynamicResource ButtonRadius}">
+                        <Path Style="{StaticResource IconPath}" Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
+                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Face" Property="Background" Value="{DynamicResource HoverBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 칸 앞의 이름. 너비가 같아서 칸들의 왼쪽 끝이 맞는다. -->
+    <Style x:Key="DueLabel" TargetType="TextBlock">
+        <Setter Property="DockPanel.Dock" Value="Left" />
+        <Setter Property="Width" Value="54" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{DynamicResource DoneTextBrush}" />
+    </Style>
+
+    <!-- 누르면 아래에 달력이 펼쳐지는 칸. 입력칸과 같은 모양이다. -->
+    <Style x:Key="FieldButton" TargetType="ToggleButton">
+        <Setter Property="Height" Value="34" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource MenuItemFocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Grid>
+                        <c:InsetSurface x:Name="Surface" Style="{StaticResource InsetBase}" Fill="{DynamicResource FieldBrush}"
+                                        CornerRadius="{DynamicResource ItemRadius}"
+                                        Stroke="{DynamicResource EdgeBrush}" StrokeThickness="{DynamicResource InputEdgeThickness}" />
+                        <Border BorderBrush="{DynamicResource InputLineBrush}" BorderThickness="{DynamicResource InputLineThickness}" />
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Surface" Property="Stroke" Value="{DynamicResource AccentBrush}" />
+                            <Setter TargetName="Surface" Property="StrokeThickness" Value="2" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 시간 목록의 한 줄. 포커스는 입력칸에 남아 있어야 이어서 적을 수 있다. -->
+    <Style x:Key="TimeItem" TargetType="Button">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Row" Height="28" Padding="12,0" Background="Transparent" CornerRadius="{DynamicResource MenuItemRadius}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource HoverBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 창에서 마지막에 누르는 버튼 하나. 색을 채워 다른 버튼과 구분한다. -->
+    <Style x:Key="PrimaryButton" TargetType="Button">
+        <Setter Property="Height" Value="34" />
+        <Setter Property="Foreground" Value="{DynamicResource SurfaceBrush}" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Face" Background="{DynamicResource AccentBrush}" Padding="18,0" CornerRadius="{DynamicResource ButtonRadius}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Face" Property="Opacity" Value="0.88" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Face" Property="Opacity" Value="0.35" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="InputBox" TargetType="TextBox">
         <Setter Property="Height" Value="42" />
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
@@ -798,6 +1007,7 @@
         <Setter Property="Margin" Value="0,6" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+        <Setter Property="ToolTip" Value="{Binding Hint}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">

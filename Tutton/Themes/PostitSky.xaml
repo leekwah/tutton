@@ -9,6 +9,7 @@
     <Color x:Key="ButtonHoverColor">#FAFDFF</Color>
     <Color x:Key="ChoiceColor">#EEF7FD</Color>
     <Color x:Key="InsetColor">#BEDDF0</Color>
+    <Color x:Key="SegmentColor">#EEF7FD</Color>
     <Color x:Key="InputColor">#BEDDF0</Color>
     <Color x:Key="FieldColor">#BEDDF0</Color>
     <Color x:Key="CheckBoxColor">#BEDDF0</Color>

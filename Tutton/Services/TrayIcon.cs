@@ -18,7 +18,7 @@ public sealed class TrayIcon : IDisposable
 
     /// <param name="windows">모든 창. 메뉴를 열 때마다 물어본다.</param>
     /// <param name="isTransparent">창이 비치는 중인지. 메뉴를 열 때마다 물어본다.</param>
-    public TrayIcon(Func<IReadOnlyList<TrayWindow>> windows, Action openHidden, Action hideAll, Action openNew, Action tidy,
+    public TrayIcon(Func<IReadOnlyList<TrayWindow>> windows, Action openHidden, Action hideAll, Action openNew, Action openLists,
         Func<bool> isTransparent, Action resetTransparency, Action checkUpdate, Action exit)
     {
         _windows = windows;
@@ -34,7 +34,7 @@ public sealed class TrayIcon : IDisposable
         var line = new Forms.ToolStripSeparator();
         _menu.Items.Add(line);
         _menu.Items.Add("새 창", null, (_, _) => openNew());
-        _menu.Items.Add("창 정리", null, (_, _) => tidy());
+        _menu.Items.Add("할 일 목록", null, (_, _) => openLists());
         var reset = _menu.Items.Add("투명도 되돌리기", null, (_, _) => resetTransparency());
         _menu.Items.Add("업데이트 확인", null, (_, _) => checkUpdate());
         _menu.Items.Add("종료", null, (_, _) => exit());
