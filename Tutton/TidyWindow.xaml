@@ -1,0 +1,82 @@
+<!-- 숨긴 창까지 모두 보여 주고, 다시 열지 않고도 지울 수 있는 창. 바깥 20px은 MainWindow처럼 그림자가 그려질 여백이다. -->
+<Window x:Class="Tutton.TidyWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:Tutton.ViewModels"
+        Title="창 정리" Icon="Assets/app.ico" ShowInTaskbar="{Binding Settings.ShowsInTaskbar}"
+        Width="380" Height="400"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        FontFamily="{Binding Settings.SelectedFont.Family}" FontSize="{Binding Settings.SelectedFont.Size}"
+        Foreground="{DynamicResource TextBrush}"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display"
+        KeyboardNavigation.TabNavigation="Cycle">
+
+    <Window.Resources>
+        <DataTemplate x:Key="RowTemplate" DataType="{x:Type vm:MainViewModel}">
+            <Border Padding="6,9" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
+                <StackPanel>
+                    <DockPanel>
+                        <Border Width="18" Height="18" CornerRadius="5" BorderThickness="1" BorderBrush="#99808080" Background="{Binding Look.Back}" />
+                        <Button x:Name="DeleteButton" DockPanel.Dock="Right" Style="{StaticResource PillButton}" Margin="6,0,0,0" Content="지우기" Click="Delete_Click">
+                            <AutomationProperties.Name>
+                                <Binding Path="Title" StringFormat="{}{0} 지우기" />
+                            </AutomationProperties.Name>
+                        </Button>
+                        <Button x:Name="OpenButton" DockPanel.Dock="Right" Style="{StaticResource PillButton}" Margin="8,0,0,0" Content="열기" Click="Open_Click">
+                            <AutomationProperties.Name>
+                                <Binding Path="Title" StringFormat="{}{0} 열기" />
+                            </AutomationProperties.Name>
+                        </Button>
+                        <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Title}" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock FontSize="12" Foreground="{DynamicResource DoneTextBrush}">
+                                <Run x:Name="CountText" Text="{Binding Items.Count, Mode=OneWay, StringFormat=할 일 {0}개}" /><Run x:Name="HiddenText" />
+                            </TextBlock>
+                        </StackPanel>
+                    </DockPanel>
+                    <!-- 할 일이 남은 창의 "지우기"를 눌렀을 때만 나온다. -->
+                    <DockPanel x:Name="Question" Margin="0,9,0,0" Visibility="Collapsed">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource PillButton}" Margin="6,0,0,0" Content="지우기" Click="ConfirmDelete_Click" />
+                        <Button x:Name="KeepButton" DockPanel.Dock="Right" Style="{StaticResource PillButton}" Margin="8,0,0,0" Content="취소" Click="Keep_Click" />
+                        <TextBlock Text="할 일도 함께 지워지고&#10;되돌릴 수 없어요." VerticalAlignment="Center" TextWrapping="Wrap" />
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Items.Count}" Value="0">
+                    <Setter TargetName="CountText" Property="Text" Value="비어 있음" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsOpen}" Value="False">
+                    <Setter TargetName="HiddenText" Property="Text" Value=", 숨김" />
+                </DataTrigger>
+                <!-- 마지막 하나는 지울 수 없다. -->
+                <DataTrigger Binding="{Binding Lists.CanRemove}" Value="False">
+                    <Setter TargetName="DeleteButton" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid x:Name="Card" Margin="20">
+        <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="{DynamicResource WindowRadius}"
+                Effect="{DynamicResource WindowShadow}" />
+        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource EdgeBrush}"
+                BorderThickness="{DynamicResource EdgeThickness}" CornerRadius="{DynamicResource WindowRadius}">
+            <DockPanel RenderOptions.ClearTypeHint="Enabled">
+                <Border DockPanel.Dock="Top" Background="{DynamicResource StripBrush}" CornerRadius="{DynamicResource StripRadius}">
+                    <DockPanel Background="Transparent" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource RoundButton}" Margin="0,13,14,6" ToolTip="닫기"
+                                AutomationProperties.Name="닫기" Click="CloseButton_Click">
+                            <Path Style="{StaticResource IconPath}" Data="M0,0 L8,8 M8,0 L0,8" />
+                        </Button>
+                        <TextBlock Text="창 정리" FontSize="21" Margin="20,13,10,6" VerticalAlignment="Center" />
+                    </DockPanel>
+                </Border>
+                <ScrollViewer Style="{StaticResource ThinScrollViewer}" Margin="0,4,0,10">
+                    <ItemsControl x:Name="Rows" Margin="14,0" Focusable="False" ItemsSource="{Binding Lists.Items}" ItemTemplate="{StaticResource RowTemplate}" />
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

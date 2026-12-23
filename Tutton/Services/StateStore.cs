@@ -44,7 +44,7 @@ public sealed class StateStore
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         if (!File.Exists(path))
-            return new StateStore(path, new AppState(), null);
+            return new StateStore(path, Empty(), null);
 
         var bytes = Retry(() => File.ReadAllBytes(path));
         try
@@ -55,7 +55,9 @@ public sealed class StateStore
                 json = json[3..];
 
             var state = JsonSerializer.Deserialize<AppState>(json, Options);
-            if (state?.Items is null || state.Items.Any(i => i?.Text is null))
+            if (state is { Lists: null or [] })
+                state.Lists = [JsonSerializer.Deserialize<ListState>(json, Options)!]; // 0.0.1의 파일. 같은 이름의 값이 바깥에 바로 있다.
+            if (state is null || state.Lists.Any(l => l?.Items is null || l.Items.Any(i => i?.Text is null)))
                 throw new JsonException("필수 값이 없습니다.");
             return new StateStore(path, state, null);
         }
@@ -64,9 +66,11 @@ public sealed class StateStore
             var backup = Path.Combine(
                 Path.GetDirectoryName(path)!, $"data.corrupt-{DateTime.Now:yyyyMMdd-HHmmss-fff}.json");
             Retry(() => { File.Move(path, backup); return true; });
-            return new StateStore(path, new AppState(), backup);
+            return new StateStore(path, Empty(), backup);
         }
     }
+
+    private static AppState Empty() => new() { Lists = [new ListState()] };
 
     /// <summary>상태를 바꾸고 바로 저장한다. 실패하면 <see cref="SaveFailed"/>로 알린다.</summary>
     public void Update(Action<AppState> change)

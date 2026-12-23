@@ -14,16 +14,21 @@ using Screen = System.Windows.Forms.Screen;
 
 namespace Tutton;
 
-/// <summary>창의 동작만 다룬다. 끌기, 숨기기, 위치와 크기, 키보드 포커스, 제목과 할 일 고치기, 색 고르는 창, 모아 보는 줄, 설정 화면.</summary>
+/// <summary>할 일 목록 하나를 보여 주는 창의 동작만 다룬다. 다른 창과 얽힌 일은 <see cref="ListWindows"/>에 맡긴다. 끌기, 숨기기, 위치와 크기, 키보드 포커스, 제목과 할 일 고치기, 색 고르는 창, 모아 보는 줄, 설정 화면.</summary>
 public partial class MainWindow : Window
 {
     private const double KeyboardStep = 16;
+
+    /// <summary>새 창과 옆 창의 간격. 옆에 자리가 없으면 Step만큼 비껴 겹친다.</summary>
+    private const double NewWindowGap = 16, NewWindowStep = 28;
 
     /// <summary>지운 뒤에 "삭제 취소"를 보여 주는 시간.</summary>
     private static readonly TimeSpan UndoOfferTime = TimeSpan.FromSeconds(8);
 
     private readonly MainViewModel _viewModel;
     private readonly StateStore _store;
+    private readonly ListWindows _windows;
+    private readonly ThemeResources _theme;
     private readonly EnterInput _newTodoInput;
     private readonly DispatcherTimer _undoOfferTimer = new() { Interval = UndoOfferTime };
     private readonly DispatcherTimer _transparencySaveTimer = new() { Interval = TimeSpan.FromSeconds(0.4) };
@@ -36,15 +41,19 @@ public partial class MainWindow : Window
     private readonly TextBox _editBox;
     private TodoItemViewModel? _editingItem;
 
-    public MainWindow(MainViewModel viewModel, StateStore store)
+    public MainWindow(MainViewModel viewModel, StateStore store, ListWindows windows)
     {
         _viewModel = viewModel;
         _store = store;
+        _windows = windows;
         DataContext = viewModel;
         InitializeComponent();
+        _theme = new ThemeResources(Resources);
+        ApplyLook();
+        viewModel.Look.Changed += ApplyLook;
         _shownFilter = viewModel.SelectedFilter;
         FilterList.SelectionChanged += FilterList_SelectionChanged;
-        if (store.State is { WindowWidth: { } width, WindowHeight: { } height })
+        if (viewModel.State is { WindowWidth: { } width, WindowHeight: { } height })
             (Width, Height) = (Math.Max(MinWidth, width), Math.Max(MinHeight, height));
 
         _newTodoInput = new EnterInput(InputBox, AddTodo);
@@ -63,15 +72,19 @@ public partial class MainWindow : Window
         _transparencySaveTimer.Tick += (_, _) => SaveTransparency();
         // Slider가 누른 자리로 손잡이를 옮기면서 이벤트를 끝내므로, 끝난 이벤트도 받겠다고 해야(true) 온다.
         TransparencySlider.AddHandler(PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler(TransparencySlider_Pressed), true);
-        if (store.State.Draft is { } draft)
+        if (viewModel.State.Draft is { } draft)
         {
             InputBox.Text = draft;
             ForgetDraft();
         }
     }
 
-    /// <summary>true면 설정과 상관없이 창이 정말 닫힌다. 트레이의 "종료"와 Windows 종료에서 켜고, 묻지 않는다.</summary>
-    public bool AllowClose { get; set; }
+    /// <summary>테마를 이 창에만 덧입히고, 할 일의 글자색을 새 바탕에 맞춘다.</summary>
+    private void ApplyLook()
+    {
+        _theme.Apply(_viewModel.Look.ThemeFiles);
+        _viewModel.Palette.UseSurface((Color)FindResource("ItemBackColor"));
+    }
 
     public static readonly DependencyProperty IsKeyboardModeProperty = DependencyProperty.Register(
         nameof(IsKeyboardMode), typeof(bool), typeof(MainWindow), new PropertyMetadata(false));
@@ -100,54 +113,196 @@ public partial class MainWindow : Window
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
+        FinishEdits();
+        if (_windows.AllowsClose(_viewModel))
+            return;
+        ClosePopups();
+        var asked = _choseTray;
+        _choseTray = false;
+        // 다른 창이 남아 있으면 이 창만 숨긴다. 묻거나 종료하는 것은 마지막 창에서만 한다.
+        if (!_windows.HasOtherOpen(_viewModel))
+        {
+            if (_viewModel.Settings.AsksOnClose)
+            {
+                e.Cancel = true;
+                ShowPrompt(ClosePanel, TrayChoice);
+                return;
+            }
+            if (!_viewModel.Settings.ClosesToTray)
+            {
+                _windows.IsExiting = true; // 창이 닫히면 ListWindows가 앱을 끝낸다.
+                return;
+            }
+        }
+        if (DiscardsIfUnused())
+            return;
+        e.Cancel = true;
+        HideCore(asked);
+    }
+
+    /// <summary>묻지 않고 숨긴다. 모두 숨길 때 쓴다.</summary>
+    public void HideToTray()
+    {
+        FinishEdits();
+        ClosePopups();
+        if (DiscardsIfUnused())
+            Close();
+        else
+            HideCore(wasAsked: false);
+    }
+
+    private void HideCore(bool wasAsked)
+    {
+        HidePrompt();
+        SettingsButton.IsChecked = false; // 다시 열었을 때는 할 일부터 보인다.
+        Hide();
+        _windows.OnHidden(_viewModel, wasAsked);
+    }
+
+    /// <summary>새로 열고 아무것도 적지 않은 창은 트레이 메뉴에 쌓이지 않게 목록에서 없앤다. 없앴으면 창도 닫아야 한다.</summary>
+    private bool DiscardsIfUnused() =>
+        _viewModel.State.IsNew && InputBox.Text.Length == 0 && _viewModel.Lists.Remove(_viewModel);
+
+    private void FinishEdits()
+    {
         EndTitleEdit(save: true);
         EndTodoEdit(save: true);
         SaveTransparency();
         SaveHints(); // Alt+F4나 종료는 포커스를 옮기지 않아 LostFocus 저장이 일어나지 않을 수 있다.
-        if (AllowClose)
-            return;
+    }
+
+    private void ClosePopups()
+    {
         FontPopup.IsOpen = false;
         ColorPopup.IsOpen = false;
-        if (_viewModel.Settings.AsksOnClose)
+        WindowsMenu.IsOpen = false;
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _undoOfferTimer.Stop();
+        _transparencySaveTimer.Stop();
+        _viewModel.Look.Changed -= ApplyLook;
+        _viewModel.Settings.Update.PropertyChanged -= Update_PropertyChanged;
+        base.OnClosed(e);
+    }
+
+    /// <summary>Shift를 누르고 있으면 모든 창을 숨긴다. 되돌릴 수 있는 일이라 묻지 않는다.</summary>
+    private void CloseButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+            _windows.HideAll();
+        else
+            Close();
+    }
+
+    /// <summary>X가 지금 하는 일을 적는다. 마지막 창에서는 설정에 따라 다르다.</summary>
+    private void CloseButton_ToolTipOpening(object sender, ToolTipEventArgs e)
+    {
+        var action = _windows.HasOtherOpen(_viewModel) || _viewModel.Settings.ClosesToTray ? "이 창 숨기기"
+            : _viewModel.Settings.AsksOnClose ? "닫기" : "종료";
+        ((Button)sender).ToolTip = $"{action}\nShift+클릭: 모두 숨기기";
+    }
+
+    // ───────── 창 메뉴 ─────────
+
+    private void WindowsMenu_Opened(object? sender, EventArgs e)
+    {
+        // Popup은 왼쪽 끝을 맞추므로 너비의 차이만큼 옮긴다.
+        WindowsMenu.HorizontalOffset = TitleButtons.ActualWidth - WindowsPanel.Width;
+        NewWindowItem.Focus();
+    }
+
+    private void WindowsMenu_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape)
+            return;
+        WindowsMenu.IsOpen = false;
+        WindowsButton.Focus();
+        e.Handled = true;
+    }
+
+    private void NewWindowItem_Click(object sender, RoutedEventArgs e) => OpenNew();
+
+    private void OpenNew()
+    {
+        ClosePopups();
+        _windows.OpenNew(_viewModel);
+    }
+
+    private void HideAllItem_Click(object sender, RoutedEventArgs e) => _windows.HideAll();
+
+    private void TidyItem_Click(object sender, RoutedEventArgs e)
+    {
+        ClosePopups();
+        _windows.Tidy(_viewModel);
+    }
+
+    /// <summary>할 일이 남아 있을 때만 묻는다.</summary>
+    private void DeleteWindowItem_Click(object sender, RoutedEventArgs e)
+    {
+        ClosePopups();
+        var count = _viewModel.Items.Count;
+        if (count == 0)
         {
-            e.Cancel = true;
-            ShowClosePrompt();
+            _windows.Delete(_viewModel, opensNext: true);
             return;
         }
-        if (!_viewModel.Settings.ClosesToTray)
-            return; // 창이 닫히면 App이 앱을 끝낸다.
-        e.Cancel = true;
-        SettingsButton.IsChecked = false; // 다시 열었을 때는 할 일부터 보인다.
-        Hide();
+        DeleteQuestion.Text = $"'{_viewModel.Title}' 창을 지울까요?";
+        DeleteWarning.Text = $"할 일 {count}개도 함께 지워지고\n되돌릴 수 없어요.";
+        ShowPrompt(DeletePanel, KeepListButton);
     }
 
-    private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();
+    // ───────── 묻는 창 ─────────
 
-    // ───────── X를 처음 눌렀을 때 묻기 ─────────
+    private Button? _promptButton;
+    private bool _choseTray;
 
-    private void ShowClosePrompt()
+    /// <param name="panel">보여 줄 물음. ClosePanel이나 DeletePanel.</param>
+    /// <param name="first">먼저 포커스를 받을 버튼.</param>
+    private void ShowPrompt(UIElement panel, Button first)
     {
-        ClosePrompt.Visibility = Visibility.Visible;
+        foreach (UIElement other in PromptPanels.Children)
+            other.Visibility = other == panel ? Visibility.Visible : Visibility.Collapsed;
+        Prompt.Visibility = Visibility.Visible;
         Page.IsEnabled = false;
-        TrayChoice.Focus();
+        _promptButton = first;
+        first.Focus();
     }
 
-    private void HideClosePrompt()
+    private void HidePrompt()
     {
-        ClosePrompt.Visibility = Visibility.Collapsed;
+        Prompt.Visibility = Visibility.Collapsed;
         Page.IsEnabled = true;
     }
 
-    private void TrayChoice_Click(object sender, RoutedEventArgs e) => ChooseClose(toTray: true);
-
-    private void ExitChoice_Click(object sender, RoutedEventArgs e) => ChooseClose(toTray: false);
-
     /// <summary>고른 것을 저장하고 다시 닫는다. 이제는 묻지 않고 고른 대로 된다.</summary>
-    private void ChooseClose(bool toTray)
+    private void TrayChoice_Click(object sender, RoutedEventArgs e)
     {
-        HideClosePrompt();
-        _viewModel.Settings.ClosesToTray = toTray;
+        HidePrompt();
+        _viewModel.Settings.ClosesToTray = true;
+        _choseTray = true;
         Close();
+    }
+
+    /// <summary>묻는 동안 트레이에서 다른 창을 열었더라도 고른 대로 앱을 끝낸다.</summary>
+    private void ExitChoice_Click(object sender, RoutedEventArgs e)
+    {
+        HidePrompt();
+        _viewModel.Settings.ClosesToTray = false;
+        _windows.Exit();
+    }
+
+    private void KeepListButton_Click(object sender, RoutedEventArgs e)
+    {
+        HidePrompt();
+        FocusPage();
+    }
+
+    private void DeleteListChoice_Click(object sender, RoutedEventArgs e)
+    {
+        HidePrompt(); // 그사이 다른 목록이 모두 지워졌으면 마지막 하나라서 지워지지 않는다.
+        _windows.Delete(_viewModel, opensNext: true);
     }
 
     // ───────── 위치와 크기 ─────────
@@ -158,7 +313,7 @@ public partial class MainWindow : Window
     {
         base.OnSourceInitialized(e);
         HwndSource.FromHwnd(Handle).AddHook(WndProc);
-        if (_store.State is { WindowX: { } x, WindowY: { } y })
+        if (_viewModel.State is { WindowX: { } x, WindowY: { } y })
         {
             MoveTo(x, y);
         }
@@ -255,16 +410,26 @@ public partial class MainWindow : Window
             WorkAreaOf(Screen.FromHandle(Handle))));
     }
 
+    /// <summary>이 창의 "+"를 눌렀을 때 새 창을 놓을 자리. 저장하는 값과 같이 그림자 여백까지 포함한 왼쪽 위다.</summary>
+    /// <param name="others">화면에 있는 나머지 창들의 카드.</param>
+    public (int X, int Y) PlaceBeside(IReadOnlyList<PixelRect> others)
+    {
+        var scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        var card = WindowPlacement.Beside(GetCardBounds(), others, (int)(NewWindowGap * scale), (int)(NewWindowStep * scale),
+            WorkAreaOf(Screen.FromHandle(Handle)));
+        return (card.X - ShadowMargin, card.Y - ShadowMargin);
+    }
+
     private void SavePlacement()
     {
         if (WindowState != WindowState.Normal)
             return;
         var window = GetBounds();
         var size = (Width: Math.Round(ActualWidth, 2), Height: Math.Round(ActualHeight, 2));
-        var saved = _store.State;
+        var saved = _viewModel.State;
         if ((window.X, window.Y) == (saved.WindowX, saved.WindowY) && size == (saved.WindowWidth, saved.WindowHeight))
             return;
-        _store.Update(s => (s.WindowX, s.WindowY, s.WindowWidth, s.WindowHeight) = (window.X, window.Y, size.Width, size.Height));
+        _store.Update(_ => (saved.WindowX, saved.WindowY, saved.WindowWidth, saved.WindowHeight) = (window.X, window.Y, size.Width, size.Height));
     }
 
     // ───────── 제목 고치기 ─────────
@@ -547,8 +712,8 @@ public partial class MainWindow : Window
     /// <summary>지금 보이는 화면으로 포커스를 옮긴다. 설정 화면이면 입력칸이 숨어 있어 포커스를 받지 못한다.</summary>
     private void FocusPage()
     {
-        if (ClosePrompt.IsVisible)
-            TrayChoice.Focus();
+        if (Prompt.IsVisible)
+            _promptButton?.Focus();
         else if (SettingsButton.IsChecked == true)
             SettingsButton.Focus();
         else
@@ -570,7 +735,7 @@ public partial class MainWindow : Window
     /// <summary>트레이 메뉴의 "업데이트 확인". 결과와 업데이트 버튼이 있는 설정 화면을 열고 바로 확인한다.</summary>
     public void CheckUpdate()
     {
-        HideClosePrompt();
+        HidePrompt();
         SettingsButton.IsChecked = true;
         GeneralButton.IsChecked = true;
         ShowAndActivate();
@@ -585,10 +750,10 @@ public partial class MainWindow : Window
         EndTitleEdit(save: true);
         EndTodoEdit(save: true);
         SaveHints();
-        _store.Update(s => s.Draft = InputBox.Text.Length > 0 ? InputBox.Text : null);
+        _store.Update(_ => _viewModel.State.Draft = InputBox.Text.Length > 0 ? InputBox.Text : null);
     }
 
-    public void ForgetDraft() => _store.Update(s => s.Draft = null);
+    public void ForgetDraft() => _store.Update(_ => _viewModel.State.Draft = null);
 
     private void UpdateButton_Click(object sender, RoutedEventArgs e) => _ = _viewModel.Settings.Update.RunAsync();
 
@@ -635,15 +800,6 @@ public partial class MainWindow : Window
         _viewModel.Settings.SaveTransparency();
     }
 
-    /// <summary>트레이 메뉴의 "투명도 되돌리기". 창이 너무 옅어서 설정을 찾기 어려울 때 쓰므로, 되돌린 창을 앞으로 가져온다.</summary>
-    public void ResetTransparency()
-    {
-        _viewModel.Settings.Transparency = 0;
-        _transparencySaveTimer.Stop();
-        _viewModel.Settings.SaveTransparency();
-        ShowAndActivate();
-    }
-
     /// <summary>
     /// 손잡이가 아닌 곳을 누르면 Slider가 손잡이를 그 자리로 옮기고 끝낸다.
     /// 이어서 손잡이도 눌린 것으로 해 주어, 놓지 않고 그대로 끌 수 있게 한다.
@@ -677,9 +833,9 @@ public partial class MainWindow : Window
     // Preview가 아닌 KeyDown이라서, 제목 고치기나 글꼴 목록이 먼저 쓴 Esc는 여기까지 오지 않는다.
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        if (e.Key == Key.Escape && ClosePrompt.IsVisible)
+        if (e.Key == Key.Escape && Prompt.IsVisible)
         {
-            HideClosePrompt(); // 고르지 않았으므로 다음에 X를 누르면 다시 묻는다.
+            HidePrompt(); // 고르지 않았으므로 다음에 다시 묻는다.
             FocusPage();
             e.Handled = true;
         }
@@ -732,7 +888,7 @@ public partial class MainWindow : Window
     {
         IsKeyboardMode = true;
 
-        if (e.Key == Key.F2 && !ClosePrompt.IsVisible && !ColorPopup.IsOpen)
+        if (e.Key == Key.F2 && !Prompt.IsVisible && !ColorPopup.IsOpen)
         {
             // 할 일에 포커스가 있으면 그 할 일을, 아니면 제목을 고친다.
             if (RowIndexOf(Keyboard.FocusedElement) is >= 0 and var index)
@@ -744,6 +900,11 @@ public partial class MainWindow : Window
         else if (e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control && UndoesDelete)
         {
             UndoDelete();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.N && Keyboard.Modifiers == ModifierKeys.Control && !Prompt.IsVisible)
+        {
+            OpenNew();
             e.Handled = true;
         }
 
@@ -1074,7 +1235,7 @@ public partial class MainWindow : Window
 
     private void FontPopup_Opened(object? sender, EventArgs e)
     {
-        _viewModel.LoadFonts();
+        _viewModel.Settings.LoadFonts();
         if (FontListBox.SelectedItem is not { } selected)
         {
             FontListBox.Focus();
@@ -1112,7 +1273,7 @@ public partial class MainWindow : Window
     /// <summary>그림자 여백의 실제 픽셀 폭. 화면에 맞추는 계산은 눈에 보이는 카드로 하고, 창에는 이만큼을 더한다.</summary>
     private int ShadowMargin => (int)Math.Round(Card.Margin.Left * VisualTreeHelper.GetDpi(this).DpiScaleX);
 
-    private PixelRect GetCardBounds()
+    public PixelRect GetCardBounds()
     {
         var (window, margin) = (GetBounds(), ShadowMargin);
         return new PixelRect(window.X + margin, window.Y + margin, window.Width - 2 * margin, window.Height - 2 * margin);

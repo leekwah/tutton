@@ -7,38 +7,37 @@ using Tutton.Services;
 
 namespace Tutton.ViewModels;
 
-/// <summary>할 일 데이터와 명령. 창이나 컨트롤은 알지 못한다.</summary>
+/// <summary>목록 하나의 할 일 데이터와 명령. 창이나 컨트롤은 알지 못한다.</summary>
 public sealed class MainViewModel : ObservableObject
 {
-    private const string DefaultTitle = "할 일";
+    public const string DefaultTitle = "할 일";
 
     private readonly StateStore _store;
-    private readonly FontCatalog _fontCatalog;
     private readonly Stack<UndoStep> _undoSteps = new();
     private string _title;
     private bool _isPinned;
-    private FontOption _selectedFont;
-    private IReadOnlyList<FontOption> _fonts = [];
     private IReadOnlyList<ColorFilter> _filters = [];
     private string? _filterKey;
     private bool _isFilterOpen;
     private int _undoOffers;
 
-    public MainViewModel(StateStore store, FontCatalog fontCatalog, SettingsViewModel settings, ColorPalette palette)
+    /// <param name="state">이 목록이 저장되는 곳. <paramref name="store"/>의 상태 안에 들어 있어야 한다.</param>
+    public MainViewModel(StateStore store, ListState state, TodoLists lists, SettingsViewModel settings, ColorList colors)
     {
         _store = store;
-        _fontCatalog = fontCatalog;
+        State = state;
+        Lists = lists;
         Settings = settings;
-        Palette = palette;
-        ColorMaker = new ColorMakerViewModel(palette);
-        _title = string.IsNullOrWhiteSpace(store.State.Title) ? DefaultTitle : store.State.Title;
-        _isPinned = store.State.IsPinned;
-        _selectedFont = fontCatalog.Find(store.State.Font);
+        Look = new LookViewModel(store, state, settings);
+        Palette = new ColorPalette(colors);
+        ColorMaker = new ColorMakerViewModel(Palette);
+        _title = string.IsNullOrWhiteSpace(state.Title) ? DefaultTitle : state.Title;
+        _isPinned = state.IsPinned;
 
-        foreach (var item in store.State.Items)
+        foreach (var item in state.Items)
             Items.Add(Track(new TodoItemViewModel(item.Text, item.IsDone, item.Color)));
 
-        palette.Changed += () =>
+        Palette.Changed += () =>
         {
             foreach (var item in Items)
                 ApplyColor(item);
@@ -59,7 +58,17 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>보이는 할 일 중 완료한 것의 수. 0이면 한꺼번에 지우는 버튼이 보이지 않는다.</summary>
     public int DoneCount => Items.Count(i => i.IsDone && IsVisible(i));
 
+    /// <summary>저장되는 값. 창이 자기 위치와 크기를 여기에 적는다.</summary>
+    public ListState State { get; }
+
+    /// <summary>이 목록을 포함한 모든 목록.</summary>
+    public TodoLists Lists { get; }
+
+    /// <summary>모든 창이 함께 쓰는 설정.</summary>
     public SettingsViewModel Settings { get; }
+
+    /// <summary>이 창의 테마.</summary>
+    public LookViewModel Look { get; }
 
     public ColorPalette Palette { get; }
 
@@ -79,7 +88,11 @@ public sealed class MainViewModel : ObservableObject
             if (title.Length == 0)
                 title = DefaultTitle;
             if (Set(ref _title, title))
-                _store.Update(s => s.Title = title == DefaultTitle ? null : title);
+                _store.Update(_ =>
+                {
+                    State.Title = title == DefaultTitle ? null : title;
+                    State.IsNew = false;
+                });
         }
     }
 
@@ -89,34 +102,28 @@ public sealed class MainViewModel : ObservableObject
         set
         {
             if (Set(ref _isPinned, value))
-                _store.Update(s => s.IsPinned = value);
+                _store.Update(_ => State.IsPinned = value);
         }
     }
 
-    /// <summary>글꼴 목록. <see cref="LoadFonts"/>를 부르기 전에는 비어 있다.</summary>
-    public IReadOnlyList<FontOption> Fonts
+    /// <summary>창이 화면에 있는지. 숨긴 창은 트레이 메뉴에서 다시 연다.</summary>
+    public bool IsOpen
     {
-        get => _fonts;
-        private set => Set(ref _fonts, value);
-    }
-
-    public FontOption SelectedFont
-    {
-        get => _selectedFont;
+        get => State.HiddenAt is null;
         set
         {
-            // 목록이 비어 있거나 바뀌는 동안 ListBox가 null을 보낼 수 있다.
-            if (value is not null && Set(ref _selectedFont, value))
-                _store.Update(s => s.Font = value.Key);
+            if (value == IsOpen)
+                return;
+            _store.Update(_ => State.HiddenAt = value ? null : DateTime.UtcNow);
+            OnPropertyChanged();
         }
     }
 
-    public void LoadFonts()
+    /// <summary>목록이 지워졌다. 함께 쓰는 설정과 색이 이 목록을 붙들고 있지 않게 한다.</summary>
+    public void Detach()
     {
-        if (_fonts.Count > 0)
-            return;
-        Fonts = _fontCatalog.GetAll();
-        OnPropertyChanged(nameof(SelectedFont)); // 이제 목록이 생겼으니 선택 표시를 맞춘다.
+        Look.Detach();
+        Palette.Detach();
     }
 
     // ───────── 색깔별로 모아 보기 ─────────
@@ -217,11 +224,12 @@ public sealed class MainViewModel : ObservableObject
         OnItemsChanged();
     }
 
-    /// <summary>색을 목록에서 지운다. 그 색을 쓰던 할 일은 색만 없어지고 남는다. 되돌리면 색과 칠한 것이 함께 돌아온다.</summary>
+    /// <summary>색을 목록에서 지운다. 그 색을 쓰던 할 일은 다른 창의 것까지 색만 없어지고 남는다. 되돌리면 색과 칠한 것이 함께 돌아온다.</summary>
     public void DeleteColor(TodoColor color)
     {
-        List<TodoItemViewModel> painted = [.. Items.Where(i => i.ColorKey == color.Key)];
-        Repaint(painted, null);
+        var painted = Lists.Items.Select(list => (list, list.Items.Where(i => i.ColorKey == color.Key).ToList())).ToList();
+        foreach (var (list, items) in painted)
+            list.Repaint(items, null);
         AddUndoStep(new ColorDeletion(color, Palette.Remove(color), painted));
     }
 
@@ -267,13 +275,26 @@ public sealed class MainViewModel : ObservableObject
     {
         if (Palette.Find(deletion.Color.Key) is null) // 그사이 "기본 색 되돌리기"로 이미 돌아왔을 수 있다.
             Palette.Insert(deletion.Index, deletion.Color);
+        int? row = null;
+        foreach (var (list, items) in deletion.Painted.Where(p => Lists.Items.Contains(p.List)))
+        {
+            var first = list.PaintAgain(items, deletion.Color.Key);
+            if (list == this)
+                row = first;
+        }
+        return row;
+    }
+
+    /// <summary>색이 돌아온 할 일을 다시 칠하고, 그 첫 번째가 보이는 줄 중 몇 번째인지 돌려준다. 칠할 것이 없으면 null.</summary>
+    private int? PaintAgain(List<TodoItemViewModel> items, string colorKey)
+    {
         // 그사이 지웠거나 다른 색을 칠한 할 일은 그대로 둔다.
-        List<TodoItemViewModel> painted = [.. deletion.Painted.Where(i => i.ColorKey is null && Items.Contains(i))];
+        List<TodoItemViewModel> painted = [.. items.Where(i => i.ColorKey is null && Items.Contains(i))];
         if (painted.Count == 0)
             return null;
         if (!painted.All(IsVisible))
             ShowOnly(null);
-        Repaint(painted, deletion.Color.Key);
+        Repaint(painted, colorKey);
         return VisibleItems.IndexOf(painted[0]);
     }
 
@@ -327,19 +348,22 @@ public sealed class MainViewModel : ObservableObject
     {
         UpdateFilters();
         OnPropertyChanged(nameof(DoneCount));
-        _store.Update(s =>
-            s.Items = [.. Items.Select(i => new TodoItem { Text = i.Text, IsDone = i.IsDone, Color = i.ColorKey })]);
+        _store.Update(_ =>
+        {
+            State.Items = [.. Items.Select(i => new TodoItem { Text = i.Text, IsDone = i.IsDone, Color = i.ColorKey })];
+            State.IsNew = false;
+        });
     }
 
     /// <summary>Ctrl+Z 한 번으로 되돌릴 것. 앱을 끄면 사라진다.</summary>
     private abstract class UndoStep;
 
-    /// <summary>지운 색과 있던 자리, 그 색을 쓰던 할 일들.</summary>
-    private sealed class ColorDeletion(TodoColor color, int index, List<TodoItemViewModel> painted) : UndoStep
+    /// <summary>지운 색과 있던 자리, 창마다 그 색을 쓰던 할 일들.</summary>
+    private sealed class ColorDeletion(TodoColor color, int index, List<(MainViewModel List, List<TodoItemViewModel> Items)> painted) : UndoStep
     {
         public TodoColor Color { get; } = color;
         public int Index { get; } = index;
-        public List<TodoItemViewModel> Painted { get; } = painted;
+        public List<(MainViewModel List, List<TodoItemViewModel> Items)> Painted { get; } = painted;
     }
 
     /// <summary>한 번에 지운 할 일들과 지우기 전의 자리.</summary>

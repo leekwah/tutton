@@ -59,6 +59,7 @@
     <Thickness x:Key="DoneMargin">0,1</Thickness>
     <Thickness x:Key="RowGap">0</Thickness>
     <Thickness x:Key="ButtonGap">4,0,0,0</Thickness>
+    <Thickness x:Key="FilterGap">4,0,0,0</Thickness>
     <Thickness x:Key="ListMargin">14,0,14,6</Thickness>
     <Thickness x:Key="ItemPadding">6,4,4,4</Thickness>
     <Thickness x:Key="RowPadding">6,4,8,4</Thickness>

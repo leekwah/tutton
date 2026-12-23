@@ -4,10 +4,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
-        <!--
-            테마를 바꿀 때 ThemeResources가 여기의 MergedDictionaries에 테마를 덧입힌다.
-            Source를 바깥 사전에 바로 적으면 안 된다. 그러면 덧입힌 것을 앱에 알리지 않아서 화면이 바뀌지 않는다.
-        -->
+        <!-- 여기에는 기본 테마가 있다. 고른 테마는 ThemeResources가 창마다 덧입힌다. -->
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Themes/Styles.xaml" />

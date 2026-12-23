@@ -4,10 +4,10 @@ using System.Windows.Media;
 namespace Tutton.Services;
 
 /// <summary>
-/// 테마 파일을 앱의 리소스 맨 위에 덧입힌다. DynamicResource로 가져간 값은 모두 바로 새 값으로 바뀐다.
-/// 덧입힌 것에 없는 값은 아래에 있는 Theme.xaml(기본 테마)의 것이 쓰인다.
+/// 테마 파일을 창의 리소스에 덧입힌다. 창마다 테마가 달라도 되도록 앱이 아니라 창에 넣는다. DynamicResource로 가져간 값은 모두 바로 새 값으로 바뀐다.
+/// 덧입힌 것에 없는 값은 앱에 있는 Theme.xaml(기본 테마)의 것이 쓰인다.
 /// </summary>
-public sealed class ThemeResources(ResourceDictionary app)
+public sealed class ThemeResources(ResourceDictionary window)
 {
     private ResourceDictionary? _current;
 
@@ -24,9 +24,9 @@ public sealed class ThemeResources(ResourceDictionary app)
         AddBrushes(theme);
 
         // 새것을 먼저 넣고 헌것을 뺀다. 거꾸로 하면 그 사이에 기본 테마가 한 번 적용된다.
-        app.MergedDictionaries.Add(theme);
+        window.MergedDictionaries.Add(theme);
         if (_current is not null)
-            app.MergedDictionaries.Remove(_current);
+            window.MergedDictionaries.Remove(_current);
         _current = theme;
     }
 

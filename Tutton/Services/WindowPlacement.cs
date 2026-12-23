@@ -51,6 +51,42 @@ public static class WindowPlacement
         return new PixelRect(x, y, width, height);
     }
 
+    /// <summary>
+    /// 새 창을 놓을 자리. 누른 창의 옆, 다른 창들의 옆 중에서 비어 있는 가장 가까운 곳이다.
+    /// 빈 곳이 없으면 누른 창에서 조금씩 비껴 겹쳐서, 뒤에 있는 창의 제목줄이 보이게 한다.
+    /// </summary>
+    /// <param name="card">누른 창. 새 창도 크기가 같다.</param>
+    /// <param name="others">화면에 있는 나머지 창들.</param>
+    public static PixelRect Beside(PixelRect card, IReadOnlyList<PixelRect> others, int gap, int step, PixelRect workArea)
+    {
+        PixelRect[] all = [card, .. others];
+        var free = all.SelectMany(o => new[] { o.Right + gap, o.X - gap - card.Width })
+            .Select(x => card with { X = x })
+            .Where(c => Contains(workArea, c) && !all.Any(o => Overlaps(o, c)))
+            .OrderBy(c => Math.Abs(c.X - card.X));
+        foreach (var place in free)
+            return place;
+
+        var shifted = card;
+        for (var n = 1; n <= 20; n++)
+        {
+            shifted = card with
+            {
+                X = Clamp(card.X + n * step, workArea.X, workArea.Right - card.Width),
+                Y = Clamp(card.Y + n * step, workArea.Y, workArea.Bottom - card.Height),
+            };
+            if (!all.Any(o => Math.Abs(o.X - shifted.X) < step / 2 && Math.Abs(o.Y - shifted.Y) < step / 2))
+                break;
+        }
+        return shifted;
+    }
+
+    private static bool Contains(PixelRect area, PixelRect c) =>
+        c.X >= area.X && c.Y >= area.Y && c.Right <= area.Right && c.Bottom <= area.Bottom;
+
+    private static bool Overlaps(PixelRect a, PixelRect b) =>
+        a.X < b.Right && b.X < a.Right && a.Y < b.Bottom && b.Y < a.Bottom;
+
     private static (int Start, int Length) ResizeAxis(int start, int length, int delta, int min, int areaStart, int areaEnd)
     {
         if (delta == 0)

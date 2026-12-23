@@ -294,6 +294,56 @@
         </Setter>
     </Style>
 
+    <!-- 한 줄 안에 두는 작은 버튼 -->
+    <Style x:Key="PillButton" TargetType="Button">
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource QuietFocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Face" Background="{DynamicResource ChoiceBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1"
+                            Padding="12,3" CornerRadius="{DynamicResource ButtonRadius}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Face" Property="Background" Value="{DynamicResource HoverBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 메뉴의 한 줄. Tag에 적은 단축키가 오른쪽에 나온다. -->
+    <Style x:Key="MenuButton" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource MenuItemFocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Row" Height="34" Padding="12,0" Background="Transparent" CornerRadius="{DynamicResource MenuItemRadius}">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{TemplateBinding Tag}" FontSize="12" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource DoneTextBrush}" />
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource HoverBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Row" Property="Opacity" Value="0.45" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- 묻는 창에서 고르는 버튼. 할 일 한 줄과 같은 모양이다. -->
     <Style x:Key="ChoiceButton" TargetType="Button">
         <Setter Property="MinHeight" Value="42" />

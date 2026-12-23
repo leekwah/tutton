@@ -5,7 +5,7 @@ using Tutton.Services;
 
 namespace Tutton.ViewModels;
 
-/// <summary>설정 화면의 값. 바꾸면 바로 저장한다.</summary>
+/// <summary>모든 창이 함께 쓰는 설정. 바꾸면 바로 저장한다. 테마처럼 창마다 다른 것은 <see cref="LookViewModel"/>에 있다.</summary>
 public sealed class SettingsViewModel : ObservableObject
 {
     private const string DefaultInputHint = "할 일을 적고 Enter";
@@ -17,20 +17,22 @@ public sealed class SettingsViewModel : ObservableObject
     private string _inputHint;
     private string _emptyHint;
     private LineWidthOption _lineWidth;
-    private ThemeOption _theme;
-    private NoteColor _noteColor;
     private bool _windowsIsDark;
+    private bool _transparencyChanged;
+    private readonly FontCatalog _fontCatalog;
+    private FontOption _selectedFont;
+    private IReadOnlyList<FontOption> _fonts = [];
 
     /// <param name="themes">고를 수 있는 테마. 값은 Themes/Theme.xaml에 있고 첫 번째가 기본이다.</param>
     /// <param name="noteColors">포스트잇의 종이 색. 첫 번째가 기본이다.</param>
-    public SettingsViewModel(StateStore store, StartupRegistration startup, UpdateViewModel update,
+    public SettingsViewModel(StateStore store, StartupRegistration startup, UpdateViewModel update, FontCatalog fontCatalog,
         IReadOnlyList<ThemeOption> themes, IReadOnlyList<NoteColor> noteColors, bool windowsIsDark)
     {
         Themes = themes;
         NoteColors = noteColors;
         _windowsIsDark = windowsIsDark;
-        _theme = themes.FirstOrDefault(t => t.Key == store.State.Theme) ?? themes[0];
-        _noteColor = noteColors.FirstOrDefault(c => c.Key == store.State.NoteColor) ?? noteColors[0];
+        _fontCatalog = fontCatalog;
+        _selectedFont = fontCatalog.Find(store.State.Font);
         Update = update;
         _store = store;
         _startup = startup;
@@ -77,7 +79,7 @@ public sealed class SettingsViewModel : ObservableObject
         }
     }
 
-    /// <summary>X를 누르면 트레이에 남을지. 고르기 전에는 켜진 것으로 보이고, <see cref="AsksOnClose"/>가 true다.</summary>
+    /// <summary>화면에 남은 마지막 창의 X를 누르면 트레이에 남을지. 고르기 전에는 켜진 것으로 보이고, <see cref="AsksOnClose"/>가 true다.</summary>
     public bool ClosesToTray
     {
         get => _store.State.CloseToTray ?? true;
@@ -122,34 +124,6 @@ public sealed class SettingsViewModel : ObservableObject
     public IReadOnlyList<ThemeOption> Themes { get; }
     public IReadOnlyList<NoteColor> NoteColors { get; }
 
-    /// <summary>보이는 테마가 바뀌었을 때. App이 새 테마의 파일을 덧입힌다.</summary>
-    public event Action? LookChanged;
-
-    /// <summary>고른 테마. Windows 설정을 따르는 중이면 보이는 테마(<see cref="ShownTheme"/>)와 다를 수 있다.</summary>
-    public ThemeOption Theme
-    {
-        get => _theme;
-        set
-        {
-            if (value is null || !Set(ref _theme, value))
-                return;
-            _store.Update(s => s.Theme = SavedKey(value.Key));
-            OnLookChanged();
-        }
-    }
-
-    public NoteColor NoteColor
-    {
-        get => _noteColor;
-        set
-        {
-            if (value is null || !Set(ref _noteColor, value))
-                return;
-            _store.Update(s => s.NoteColor = SavedKey(value.Key));
-            OnLookChanged();
-        }
-    }
-
     /// <summary>Windows가 다크 모드면 다크로, 밝은 모드면 고른 테마로 보일지.</summary>
     public bool FollowsWindows
     {
@@ -160,43 +134,43 @@ public sealed class SettingsViewModel : ObservableObject
                 return;
             _store.Update(s => s.FollowWindows = value);
             OnPropertyChanged();
-            OnLookChanged();
         }
     }
 
-    /// <summary>Windows 설정이 바뀌면 MainWindow가 알려 준다.</summary>
+    /// <summary>Windows가 다크 모드인지. 바뀌면 MainWindow가 알려 준다.</summary>
     public bool WindowsIsDark
     {
+        get => _windowsIsDark;
+        set => Set(ref _windowsIsDark, value);
+    }
+
+    // ───────── 글꼴 ─────────
+
+    /// <summary>글꼴 목록. <see cref="LoadFonts"/>를 부르기 전에는 비어 있다.</summary>
+    public IReadOnlyList<FontOption> Fonts
+    {
+        get => _fonts;
+        private set => Set(ref _fonts, value);
+    }
+
+    public FontOption SelectedFont
+    {
+        get => _selectedFont;
         set
         {
-            if (Set(ref _windowsIsDark, value) && FollowsWindows)
-                OnLookChanged();
+            // 목록이 비어 있거나 바뀌는 동안 ListBox가 null을 보낼 수 있다.
+            if (value is not null && Set(ref _selectedFont, value))
+                _store.Update(s => s.Font = value.Key);
         }
     }
 
-    /// <summary>실제로 보이는 테마. 밝은 모드인데 다크를 골라 두었으면 기본으로 보인다.</summary>
-    public ThemeOption ShownTheme => !FollowsWindows || _windowsIsDark == (_theme.Key == ThemeOption.DarkKey) ? _theme
-        : _windowsIsDark ? Themes.First(t => t.Key == ThemeOption.DarkKey)
-        : Themes[0];
-
-    /// <summary>보이는 테마가 고른 것과 다를 때의 설명. 같으면 비어 있다.</summary>
-    public string FollowNote => ShownTheme == _theme ? ""
-        : $"지금은 Windows가 {(_windowsIsDark ? "다크" : "밝은")} 모드라 {ShownTheme.Name}{(_windowsIsDark ? "로" : "으로")} 보여요";
-
-    /// <summary>보이는 테마의 파일들. 뒤의 것이 앞의 것을 덮는다.</summary>
-    public IEnumerable<string> ThemeFiles =>
-        new[] { ShownTheme.File, ShownTheme.HasNoteColors ? _noteColor.File : null }.OfType<string>();
-
-    private void OnLookChanged()
+    public void LoadFonts()
     {
-        LookChanged?.Invoke();
-        OnPropertyChanged(nameof(FollowNote));
-        OnPropertyChanged(nameof(LineThickness));
-        OnPropertyChanged(nameof(RingThickness));
-        OnPropertyChanged(nameof(HasRing));
+        if (_fonts.Count > 0)
+            return;
+        Fonts = _fontCatalog.GetAll();
+        OnPropertyChanged(nameof(SelectedFont)); // 이제 목록이 생겼으니 선택 표시를 맞춘다.
     }
-
-    private static string? SavedKey(string key) => key.Length == 0 ? null : key;
 
     // ───────── 선 굵기 ─────────
 
@@ -207,26 +181,10 @@ public sealed class SettingsViewModel : ObservableObject
         get => _lineWidth;
         set
         {
-            if (value is null || !Set(ref _lineWidth, value))
-                return;
-            OnPropertyChanged(nameof(LineThickness));
-            OnPropertyChanged(nameof(RingThickness));
-            _store.Update(s => s.LineWidth = value.Width);
+            if (value is not null && Set(ref _lineWidth, value))
+                _store.Update(s => s.LineWidth = value.Width);
         }
     }
-
-    /// <summary>할 일 줄에 긋는 선의 굵기. 테마에 따라 둘레에, 아래에만, 또는 긋지 않는다.</summary>
-    public Thickness LineThickness => ShownTheme.LinePlace switch
-    {
-        LinePlace.Under => new(0, 0, 0, _lineWidth.Width),
-        LinePlace.Check => new(0),
-        _ => new(_lineWidth.Width),
-    };
-
-    /// <summary>선을 줄이 아니라 체크의 둘레에 긋는 테마인지.</summary>
-    public bool HasRing => ShownTheme.LinePlace == LinePlace.Check;
-
-    public Thickness RingThickness => new(_lineWidth.Width);
 
     // ───────── 투명도 ─────────
 
@@ -245,12 +203,20 @@ public sealed class SettingsViewModel : ObservableObject
             if (value == Transparency)
                 return;
             _store.State.Transparency = value;
+            _transparencyChanged = true;
             OnPropertyChanged();
             OnPropertyChanged(nameof(WindowOpacity));
         }
     }
 
-    public void SaveTransparency() => _store.Update(s => s.Transparency = Math.Round(Transparency, 1));
+    /// <summary>슬라이더는 모든 창에서 함께 움직이므로 창마다 부르지만, 파일에는 한 번만 쓴다.</summary>
+    public void SaveTransparency()
+    {
+        if (!_transparencyChanged)
+            return;
+        _transparencyChanged = false;
+        _store.Update(s => s.Transparency = Math.Round(Transparency, 1));
+    }
 
     /// <summary>WPF의 Opacity는 반대로 1이 불투명, 0이 투명이다.</summary>
     public double WindowOpacity => 1 - Transparency / 100;

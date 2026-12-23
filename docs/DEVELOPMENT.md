@@ -41,14 +41,16 @@ dotnet publish Tutton -p:PublishProfile=SingleFile
 Tutton.sln
 Tutton/
 ├─ App.xaml(.cs)          앱의 수명: 단일 실행, 트레이, 종료
-├─ MainWindow.xaml(.cs)   화면과 창 동작: 끌기, 숨기기, 위치와 크기, 포커스, 제목과 할 일 고치기, 색 고르기, 모아 보기
+├─ ListWindows.cs         여러 창을 열기, 숨기기, 닫기. 목록과 창을 짝짓는다
+├─ MainWindow.xaml(.cs)   할 일 목록 하나의 화면과 창 동작: 끌기, 숨기기, 위치와 크기, 포커스, 제목과 할 일 고치기, 색 고르기, 모아 보기
+├─ TidyWindow.xaml(.cs)   "창 정리": 숨긴 창까지 모두 보고 열거나 지우기
 ├─ ViewModels/            할 일 데이터와 명령. 창을 알지 못함
 ├─ Models/AppState.cs     data.json에 저장되는 모양
 ├─ Services/
 │  ├─ StateStore.cs       읽기, 안전한 저장, 손상 백업
-│  ├─ WindowPlacement.cs  화면 밖 판단, 키보드로 크기 바꾸기(순수 계산)
+│  ├─ WindowPlacement.cs  화면 밖 판단, 새 창의 자리, 키보드로 크기 바꾸기(순수 계산)
 │  ├─ ResizeBorder.cs     마우스가 창의 어느 가장자리에 있는지(순수 계산)
-│  ├─ ThemeResources.cs   테마 파일을 앱의 리소스에 덧입히기
+│  ├─ ThemeResources.cs   테마 파일을 창의 리소스에 덧입히기
 │  ├─ WindowsMode.cs      Windows가 다크 모드인지(레지스트리 읽기)
 │  ├─ ColorMath.cs        색 값 읽기, 읽히는 글자색 찾기(순수 계산)
 │  ├─ SingleInstance.cs   중복 실행 막기
@@ -82,7 +84,7 @@ Effect를 건 요소는 자식까지 비트맵으로 그려집니다. 글자의 
 - `StaticResource`는 처음 한 번만 값을 가져오고 `DynamicResource`는 바뀔 때마다 다시 가져옵니다. 그래서 테마의 값은 모두 `DynamicResource`로 씁니다.
 - 테마 파일에는 `TextColor`처럼 색만 적습니다. 화면에 쓰는 `TextBrush`는 `ThemeResources`가 만듭니다.
 - 새 테마를 만들려면 파일을 하나 더하고 `Theme.xaml`의 `Themes`에 한 줄을 더합니다.
-- `App.xaml`에서 바깥 사전에 `Source`를 바로 적으면, 안에 덧입힌 것을 WPF가 앱에 알리지 않아 화면이 바뀌지 않습니다. 그래서 `MergedDictionaries` 안에 한 겹 넣었습니다.
+- 앱에는 기본 테마만 있고, 고른 테마는 창의 `Resources`에 덧입힙니다. WPF는 창의 리소스를 앱보다 먼저 찾으므로 창마다 테마가 달라도 됩니다.
 
 **완료한 할 일은 눌린 면을 겹쳐 보여 준다** (`MainWindow.xaml`의 `Pressed`)
 튀어나온 면 위에 안으로 들어간 면(`InsetSurface`)을 투명하게 겹쳐 두고, 완료하면 그 면을 서서히 나타내면서 그림자를 없앱니다. 면의 색은 테마의 `DoneItemColor`입니다. 글자는 두 바탕 모두에서 읽혀야 하므로 `ItemBackColor`에는 둘 중 읽기 어려운 쪽의 색을 적습니다.
@@ -92,6 +94,9 @@ Effect를 건 요소는 자식까지 비트맵으로 그려집니다. 글자의 
 
 **Windows 설정은 바뀔 때 알림을 받는다** (`MainWindow.WndProc`, `Services/WindowsMode.cs`)
 다크 모드를 바꾸면 Windows가 모든 창에 `WM_SETTINGCHANGE`를 보냅니다. 트레이로 숨긴 창도 받으므로 주기적으로 확인할 필요가 없습니다.
+
+**창이 여러 개여도 프로세스는 하나다** (`ListWindows.cs`, `ViewModels/TodoLists.cs`)
+프로세스를 여러 개 띄우면 같은 `data.json`을 서로 덮어씁니다. 그래서 한 프로세스가 목록마다 `MainViewModel`과 `MainWindow`를 하나씩 만들고 파일은 한 번에 씁니다. 창마다 다른 값(할 일, 제목, 자리, 크기, 핀, 테마)은 `ListState`에, 함께 쓰는 값은 `AppState`에 있습니다. 창이 하나뿐이던 0.0.1의 파일에는 `lists`가 없으므로, 바깥에 적힌 값을 첫 번째 목록으로 읽습니다.
 
 **한글 Enter는 조합이 끝난 뒤 추가한다** (`Controls/EnterInput.cs`)
 조합 중의 Enter는 `Key.ImeProcessed`로 옵니다. 그때 바로 추가하면 마지막 글자가 빠질 수 있어서 표시만 해 두고 `TextInput` 이벤트 뒤에 추가합니다. 추가할 때 입력칸을 비우므로 Enter가 한 번 더 와도 빈 입력이 되어 무시됩니다. 같은 이유로 바인딩 대신 `InputBox.Text`를 직접 읽어 명령의 매개변수로 넘깁니다.
@@ -118,13 +123,13 @@ Effect를 건 요소는 자식까지 비트맵으로 그려집니다. 글자의 
 창 둘레에는 그림자를 그릴 투명한 여백이 20px 있어서, WPF의 기본 크기 조절을 켜면 보이는 가장자리가 아니라 그 여백의 끝을 잡아야 합니다. 그래서 Windows가 "마우스가 창의 어느 부분에 있나?"(`WM_NCHITTEST`)라고 물을 때 보이는 카드를 기준으로 직접 답합니다. 커서 모양을 바꾸고 크기 조절을 시작하는 것도 직접 하지만, 마우스를 따라 창을 바꾸고 최소 크기를 지키는 일은 Windows가 처리합니다. 크기는 위치와 달리 논리 단위로 저장해서 모니터 배율이 바뀌어도 같은 크기로 보입니다.
 
 **닫기는 한곳에서 정한다** (`MainWindow.OnClosing`)
-X 버튼과 Alt+F4가 모두 `OnClosing`을 지나므로 여기서만 묻기, 숨기기, 종료를 나눕니다. 아직 고르지 않은 상태는 `data.json`의 `closeToTray`가 `null`인 것으로 구별합니다. `ShutdownMode="OnExplicitShutdown"`이라 창을 숨겨도 앱은 계속 돌고, 창이 정말 닫혔을 때만 `App`이 `Shutdown()`을 부릅니다.
+X 버튼과 Alt+F4가 모두 `OnClosing`을 지나므로 여기서만 묻기, 숨기기, 종료를 나눕니다. 다른 창이 떠 있으면 그 창만 숨기고, 묻거나 종료하는 것은 마지막 창에서만 합니다. "모두 숨기기"는 앱을 끝내지 않으므로 `OnClosing`을 거치지 않고 `HideToTray`로 숨깁니다. 아직 고르지 않은 상태는 `data.json`의 `closeToTray`가 `null`인 것으로 구별합니다. `ShutdownMode="OnExplicitShutdown"`이라 창을 숨겨도 앱은 계속 돌고, `ListWindows.Exit`가 모든 창을 닫았을 때만 `App`이 `Shutdown()`을 부릅니다. `Shutdown()`은 숨은 창의 `OnClosing`도 부르므로 그 전에 `IsExiting`을 켜 둡니다.
 
 **취소선을 직접 긋는다** (`MainWindow.xaml`의 `DoneStrike`)
 기본 취소선은 글꼴 파일에 적힌 높이를 쓰는데, 그 값이 글자 위쪽인 글꼴도 있습니다. 기준선에서 글자 크기에 비례해 올린 위치에 그어 글꼴이 바뀌어도 가운데를 지나게 했습니다.
 
-**할 일에는 색 값이 아니라 색의 이름을 저장한다** (`ViewModels/ColorPalette.cs`)
-`data.json`의 할 일에는 `red`처럼 이름을 적고, 실제 값은 `colors` 목록에 한 번만 적습니다. 그래서 색을 고치면 할 일을 하나씩 바꾸지 않아도 모두 따라 바뀝니다. 추가한 색의 이름은 처음 만들 때의 값(`#5DAFA0`)이고, 나중에 색을 고쳐도 이름은 그대로입니다. 색을 건드린 적이 없으면 `colors`는 `null`이고 `Theme.xaml`의 `DefaultColors`를 씁니다.
+**할 일에는 색 값이 아니라 색의 이름을 저장한다** (`ViewModels/ColorList.cs`)
+`data.json`의 할 일에는 `red`처럼 이름을 적고, 실제 값은 `colors` 목록에 한 번만 적습니다. 그래서 색을 고치면 할 일을 하나씩 바꾸지 않아도 모두 따라 바뀝니다. 추가한 색의 이름은 처음 만들 때의 값(`#5DAFA0`)이고, 나중에 색을 고쳐도 이름은 그대로입니다. 색을 건드린 적이 없으면 `colors`는 `null`이고 `Theme.xaml`의 `DefaultColors`를 씁니다. 색 목록은 모든 창이 함께 쓰고, 읽히는 글자색은 창의 바탕마다 다르므로 창마다 `ColorPalette`가 따로 계산합니다.
 
 **색의 글자는 읽힐 만큼만 밝기를 바꾼다** (`Services/ColorMath.cs`)
 띠는 고른 색 그대로 쓰고, 글자는 바탕과의 명도 대비가 4.5:1이 될 때까지 밝기만 바꿉니다. 밝은 테마에서는 낮추고 다크에서는 높입니다. 테마를 바꾸면 `ColorPalette.UseSurface`가 새 바탕에 맞춰 다시 계산합니다. RGB 숫자를 그냥 바꾸는 대신 사람이 느끼는 밝기에 맞춘 OKLab에서 바꿔 색의 느낌이 덜 변합니다.
@@ -169,6 +174,11 @@ GitHub는 올라온 파일마다 SHA-256 값을 알려 줍니다. 한 바이트�
 - [ ] "Windows 설정 따르기"를 켠 채 Windows의 다크 모드를 바꾸면 앱도 따라 바뀐다
 - [ ] 핀을 켜면 다른 창 위에 남고, 끄면 가려진다
 - [ ] 설정에서 켜지 않으면 창이 떠 있어도 작업표시줄에는 나오지 않고, "트레이로 숨기기"를 고르면 X와 Alt+F4로 숨긴 뒤 트레이 아이콘으로 다시 열린다
+- [ ] 창이 둘 이상이면 트레이 아이콘을 눌렀을 때 창 목록이 나오고, 바깥을 누르면 닫힌다
+- [ ] Shift를 누른 채 X를 누르면 모든 창이 숨고, 트레이 메뉴의 "모두 열기"로 다시 열린다
+- [ ] "창" 버튼을 누르면 메뉴가 버튼들의 오른쪽 끝에 맞춰 뜨고, 한 번 더 누르거나 바깥을 누르면 닫힌다
+- [ ] 처음으로 창을 숨기면 트레이에서 다시 열 수 있다는 알림이 한 번만 나온다
+- [ ] 여러 창을 띄운 채 Windows를 껐다 켜거나 앱을 다시 켜면 떠 있던 창만 그 자리에 뜬다
 - [ ] 숨긴 상태에서 앱을 다시 실행하면 기존 창이 맨 앞으로 나온다
 - [ ] PC 글꼴 목록이 뜨고, 고른 글꼴이 다시 실행해도 유지된다
 - [ ] 배율이 다른 모니터로 옮겼다가 다시 실행해도 같은 자리에 뜬다

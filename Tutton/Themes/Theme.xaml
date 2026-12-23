@@ -174,7 +174,9 @@
     <!-- 완료해서 눌린 면의 여백. 줄로 나누는 테마에서 줄을 가리지 않게 한다. -->
     <Thickness x:Key="DoneMargin">0</Thickness>
     <Thickness x:Key="RowGap">0,10,0,0</Thickness>
-    <Thickness x:Key="ButtonGap">10,0,0,0</Thickness>
+    <!-- 제목줄의 버튼 사이, 입력칸과 필터 버튼 사이 -->
+    <Thickness x:Key="ButtonGap">6,0,0,0</Thickness>
+    <Thickness x:Key="FilterGap">10,0,0,0</Thickness>
     <Thickness x:Key="ListMargin">14,7,14,6</Thickness>
     <Thickness x:Key="ItemPadding">11,6,8,6</Thickness>
     <Thickness x:Key="RowPadding">18,6,18,6</Thickness>

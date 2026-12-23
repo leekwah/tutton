@@ -11,7 +11,7 @@ public partial class App : Application
 {
     private SingleInstance? _instance;
     private TrayIcon? _tray;
-    private MainWindow? _window;
+    private ListWindows? _windows;
     private readonly Updater _updater = new();
 
     protected override void OnStartup(StartupEventArgs e)
@@ -39,29 +39,32 @@ public partial class App : Application
             return;
         }
 
-        var settings = new SettingsViewModel(store, new StartupRegistration(), new UpdateViewModel(_updater),
+        var settings = new SettingsViewModel(store, new StartupRegistration(), new UpdateViewModel(_updater), new FontCatalog(),
             (ThemeOption[])FindResource("Themes"), (NoteColor[])FindResource("NoteColors"), WindowsMode.IsDark());
-        var theme = new ThemeResources(Resources);
-        theme.Apply(settings.ThemeFiles);
-        var palette = new ColorPalette(store, (TodoColor[])FindResource("DefaultColors"), ItemBackColor);
-        settings.LookChanged += () =>
-        {
-            theme.Apply(settings.ThemeFiles);
-            palette.UseSurface(ItemBackColor);
-        };
-        _window = new MainWindow(new MainViewModel(store, new FontCatalog(), settings, palette), store);
-        _window.Closed += (_, _) => Shutdown(); // ShutdownMode가 OnExplicitShutdown이라 창이 닫혀도 저절로 끝나지 않는다.
-        _tray = new TrayIcon(open: _window.ShowAndActivate, isTransparent: () => settings.Transparency > 0,
-            resetTransparency: _window.ResetTransparency, checkUpdate: _window.CheckUpdate, exit: ExitApp);
+        var lists = new TodoLists(store, settings, new ColorList(store, (TodoColor[])FindResource("DefaultColors")));
+        var windows = _windows = new ListWindows(store, lists, settings);
+        windows.Exited += Shutdown; // ShutdownMode가 OnExplicitShutdown이라 창이 닫혀도 저절로 끝나지 않는다.
+        _tray = new TrayIcon(
+            windows: () => [.. lists.Items.Select(l => new TrayWindow(l.Title, ColorOf(l.Look.Back), !l.IsOpen, () => windows.Show(l)))],
+            openHidden: windows.OpenHidden, hideAll: windows.HideAll, openNew: () => windows.OpenNew(), tidy: () => windows.Tidy(),
+            isTransparent: () => settings.Transparency > 0,
+            resetTransparency: () =>
+            {
+                settings.Transparency = 0;
+                settings.SaveTransparency();
+                windows.ShowAll();
+            },
+            checkUpdate: windows.CheckUpdate, exit: windows.Exit);
+        windows.FirstHidden += what => _tray?.Notify(what, "트레이 아이콘을 누르면 다시 열 수 있어요.", isProblem: false);
         store.SaveFailed += ex => _tray?.Notify("저장하지 못했습니다", ex.Message);
         settings.StartupChangeFailed += ex => _tray?.Notify("자동 실행 설정을 바꾸지 못했습니다", ex.Message);
 
         settings.Update.ReadyToRestart += RestartUpdated;
 
         // 신호는 스레드 풀에서 오므로 UI 스레드로 넘긴다.
-        _instance.OnShowRequested(() => Dispatcher.BeginInvoke(_window.ShowAndActivate));
+        _instance.OnShowRequested(() => Dispatcher.BeginInvoke(windows.ShowAll));
 
-        _window.ShowAndActivate();
+        windows.ShowAll();
 
         _ = _updater.CleanUpAsync(); // 새 앱이 여기까지 켜졌으니 이전 exe는 필요 없다.
 
@@ -69,8 +72,9 @@ public partial class App : Application
             _tray.Notify("저장 파일이 손상되어 새 목록으로 시작합니다", $"기존 파일은 {Path.GetFileName(backup)}로 남겨 두었습니다.");
     }
 
-    /// <summary>지금 테마에서 할 일 글자 뒤에 보이는 색.</summary>
-    private Color ItemBackColor => (Color)FindResource("ItemBackColor");
+    /// <summary>WPF의 색을 트레이 메뉴에서 쓰는 WinForms의 색으로 바꾼다.</summary>
+    private static System.Drawing.Color ColorOf(Brush? brush) =>
+        brush is SolidColorBrush { Color: var c } ? System.Drawing.Color.FromArgb(c.R, c.G, c.B) : System.Drawing.Color.White;
 
     /// <summary>
     /// 고치던 것을 저장하고 새 exe로 다시 켠다. 저장은 exe를 바꾸기 전에 한다.
@@ -78,33 +82,24 @@ public partial class App : Application
     /// </summary>
     private void RestartUpdated()
     {
-        _window!.SaveForRestart();
+        _windows!.SaveForRestart();
         try
         {
             _updater.SwapAndStart();
         }
         catch
         {
-            _window.ForgetDraft();
+            _windows.ForgetDrafts();
             throw;
         }
-        ExitApp();
-    }
-
-    private void ExitApp()
-    {
-        if (_window is not null)
-        {
-            _window.AllowClose = true;
-            _window.Close(); // Closed에서 앱을 끝낸다.
-        }
+        _windows.Exit();
     }
 
     /// <summary>Windows 종료나 로그아웃은 막지 않는다.</summary>
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
     {
-        if (_window is not null)
-            _window.AllowClose = true;
+        if (_windows is not null)
+            _windows.IsExiting = true;
         base.OnSessionEnding(e);
     }
 
