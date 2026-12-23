@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
+using Tutton.Controls;
 using Tutton.Services;
 using Tutton.ViewModels;
 
@@ -69,6 +70,9 @@ public partial class ListsWindow : Window
         _asked = list;
         Question.Ask(list);
         Prompt.Visibility = Visibility.Visible;
+        Prompt.IsHitTestVisible = true;
+        Motion.Appear(Prompt);
+        Motion.Appear(PromptCard, new Vector(0, Motion.Far), Motion.Small);
         Page.IsEnabled = false;
         Question.First.Focus();
     }
@@ -83,8 +87,9 @@ public partial class ListsWindow : Window
     /// <summary>묻는 창을 닫고 물어보게 한 "지우기"로 돌아간다.</summary>
     private void HidePrompt()
     {
-        Prompt.Visibility = Visibility.Collapsed;
         Page.IsEnabled = true;
+        Prompt.IsHitTestVisible = false;
+        Motion.Disappear(Prompt, () => Prompt.Visibility = Visibility.Collapsed);
         if (Rows.ItemContainerGenerator.ContainerFromItem(_asked) is ContentPresenter row)
             ((Button)row.ContentTemplate.FindName("DeleteButton", row)).Focus();
         _asked = null;
@@ -107,13 +112,13 @@ public partial class ListsWindow : Window
     {
         if (e.Key == Key.Escape)
         {
-            if (Prompt.IsVisible)
+            if (!Page.IsEnabled)
                 HidePrompt();
             else
                 Close();
             e.Handled = true;
         }
-        else if (e.Key == Key.W && Keyboard.Modifiers == ModifierKeys.Control && !e.IsRepeat && !Prompt.IsVisible)
+        else if (e.Key == Key.W && Keyboard.Modifiers == ModifierKeys.Control && !e.IsRepeat && Page.IsEnabled)
         {
             Close();
             e.Handled = true;

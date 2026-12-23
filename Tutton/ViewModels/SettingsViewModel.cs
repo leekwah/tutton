@@ -18,7 +18,7 @@ public sealed class SettingsViewModel : ObservableObject
     private string _emptyHint;
     private LineWidthOption _lineWidth;
     private bool _windowsIsDark;
-    private bool _transparencyChanged;
+    private bool _slidersChanged;
     private readonly FontCatalog _fontCatalog;
     private FontOption _selectedFont;
     private IReadOnlyList<FontOption> _fonts = [];
@@ -193,7 +193,7 @@ public sealed class SettingsViewModel : ObservableObject
 
     /// <summary>
     /// 창이 비치는 정도(%). 파일을 직접 고쳐 범위를 벗어난 값이 있어도 창이 안 보이게 되지는 않는다.
-    /// 슬라이더를 끄는 동안 쉴 새 없이 바뀌므로 여기서는 저장하지 않는다. 멈춘 뒤에 <see cref="SaveTransparency"/>를 부른다.
+    /// 슬라이더를 끄는 동안 쉴 새 없이 바뀌므로 여기서는 저장하지 않는다. 멈춘 뒤에 <see cref="SaveSliders"/>를 부른다.
     /// </summary>
     public double Transparency
     {
@@ -203,23 +203,50 @@ public sealed class SettingsViewModel : ObservableObject
             if (value == Transparency)
                 return;
             _store.State.Transparency = value;
-            _transparencyChanged = true;
+            _slidersChanged = true;
             OnPropertyChanged();
             OnPropertyChanged(nameof(WindowOpacity));
         }
     }
 
     /// <summary>슬라이더는 모든 창에서 함께 움직이므로 창마다 부르지만, 파일에는 한 번만 쓴다.</summary>
-    public void SaveTransparency()
+    public void SaveSliders()
     {
-        if (!_transparencyChanged)
+        if (!_slidersChanged)
             return;
-        _transparencyChanged = false;
-        _store.Update(s => s.Transparency = Math.Round(Transparency, 1));
+        _slidersChanged = false;
+        _store.Update(s => s.Transparency = Math.Round(Transparency, 1)); // 움직임 시간도 이미 State에 있어 함께 쓰인다.
     }
 
     /// <summary>WPF의 Opacity는 반대로 1이 불투명, 0이 투명이다.</summary>
     public double WindowOpacity => 1 - Transparency / 100;
+
+    // ───────── 움직임 ─────────
+
+    private const double DefaultMotion = 220;
+
+    /// <summary>더 길면 누를 때마다 기다리게 된다.</summary>
+    public static double MaxMotion => 500;
+
+    /// <summary>움직이는 시간(밀리초). 투명도처럼 슬라이더로 바꾸므로 멈춘 뒤에 <see cref="SaveSliders"/>로 저장한다.</summary>
+    public double MotionMilliseconds
+    {
+        get => Math.Clamp(_store.State.MotionTime ?? DefaultMotion, 0, MaxMotion);
+        set
+        {
+            if (value == MotionMilliseconds)
+                return;
+            _store.State.MotionTime = value == DefaultMotion ? null : value;
+            _slidersChanged = true;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(MotionTime));
+            OnPropertyChanged(nameof(MotionText));
+        }
+    }
+
+    public TimeSpan MotionTime => TimeSpan.FromMilliseconds(MotionMilliseconds);
+
+    public string MotionText => MotionMilliseconds == 0 ? "없음" : $"{MotionMilliseconds / 1000:0.00}초";
 
     private static string OrDefault(string? text, string fallback) =>
         string.IsNullOrWhiteSpace(text) ? fallback : text.Trim();

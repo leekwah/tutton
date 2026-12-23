@@ -6,6 +6,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using System.Windows.Threading;
 using Tutton.Controls;
 using Tutton.Services;
@@ -33,9 +34,10 @@ public partial class MainWindow : Window
     private readonly ListWindows _windows;
     private readonly ThemeResources _theme;
     private readonly EnterInput _newTodoInput;
-    private readonly DispatcherTimer _transparencySaveTimer = new() { Interval = TimeSpan.FromSeconds(0.4) };
+    private readonly DispatcherTimer _sliderSaveTimer = new() { Interval = TimeSpan.FromSeconds(0.4) };
     private readonly DispatcherTimer _holdTimer = new() { Interval = HoldTime };
     private bool _placedByKeyboard;
+    private bool _isHiding;
     private long _bottomRowClickedAt;
     private Point _titlePressedAt;
     private TodoItemViewModel? _heldItem;
@@ -57,6 +59,7 @@ public partial class MainWindow : Window
         _theme = new ThemeResources(Resources);
         ApplyLook();
         viewModel.Look.Changed += ApplyLook;
+        viewModel.Removing += LeaveGhosts;
         _shownFilter = viewModel.SelectedFilter;
         FilterList.SelectionChanged += FilterList_SelectionChanged;
         if (viewModel.State is { WindowWidth: { } width, WindowHeight: { } height })
@@ -77,9 +80,10 @@ public partial class MainWindow : Window
         _holdTimer.Tick += HoldTimer_Tick;
         _ = new EnterInput(EmptyHintBox, SaveHints);
         viewModel.Settings.Update.PropertyChanged += Update_PropertyChanged;
-        _transparencySaveTimer.Tick += (_, _) => SaveTransparency();
+        _sliderSaveTimer.Tick += (_, _) => SaveSliders();
         // Slider가 누른 자리로 손잡이를 옮기면서 이벤트를 끝내므로, 끝난 이벤트도 받겠다고 해야(true) 온다.
-        TransparencySlider.AddHandler(PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler(TransparencySlider_Pressed), true);
+        foreach (var slider in new[] { TransparencySlider, MotionSlider })
+            slider.AddHandler(PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler(Slider_Pressed), true);
         if (viewModel.State.Draft is { } draft)
         {
             InputBox.Text = draft;
@@ -108,6 +112,16 @@ public partial class MainWindow : Window
 
     public void ShowAndActivate()
     {
+        if (_isHiding)
+        {
+            _isHiding = false; // 사라지는 중에 다시 열었다. 할 일부터 보이고, 그 자리에서 되돌아온다.
+            SettingsButton.IsChecked = false;
+            Motion.Appear(Card);
+        }
+        else if (!IsVisible)
+        {
+            Motion.Appear(Card, new Vector(0, Motion.Far), Motion.Small);
+        }
         Show();
         if (WindowState == WindowState.Minimized)
             WindowState = WindowState.Normal;
@@ -124,6 +138,11 @@ public partial class MainWindow : Window
         FinishEdits();
         if (_windows.AllowsClose(_viewModel))
             return;
+        if (_isHiding)
+        {
+            e.Cancel = true;
+            return;
+        }
         ClosePopups();
         var asked = _choseTray;
         _choseTray = false;
@@ -159,11 +178,17 @@ public partial class MainWindow : Window
             HideCore(wasAsked: false);
     }
 
+    /// <summary>사라지는 동안에도 다른 창에게는 이미 숨은 창이다. 그래야 그사이 다른 창을 닫을 때 마지막 창인지 바르게 안다.</summary>
     private void HideCore(bool wasAsked)
     {
         HidePrompt();
-        SettingsButton.IsChecked = false; // 다시 열었을 때는 할 일부터 보인다.
-        Hide();
+        _isHiding = true;
+        Motion.Disappear(Card, () =>
+        {
+            Hide();
+            _isHiding = false;
+            SettingsButton.IsChecked = false; // 다시 열었을 때는 할 일부터 보인다.
+        }, new Vector(0, Motion.Far), Motion.Small);
         _windows.OnHidden(_viewModel, wasAsked);
     }
 
@@ -175,7 +200,7 @@ public partial class MainWindow : Window
     {
         EndTitleEdit(save: true);
         EndTodoEdit(save: true);
-        SaveTransparency();
+        SaveSliders();
         SaveHints(); // Alt+F4나 종료는 포커스를 옮기지 않아 LostFocus 저장이 일어나지 않을 수 있다.
     }
 
@@ -189,8 +214,10 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
-        _transparencySaveTimer.Stop();
+        _sliderSaveTimer.Stop();
         _holdTimer.Stop();
+        Motion.StopLeaving(Card); // 닫힌 창을 숨기려고 하면 오류가 난다.
+        _viewModel.Removing -= LeaveGhosts;
         _viewModel.Look.Changed -= ApplyLook;
         _viewModel.Settings.Update.PropertyChanged -= Update_PropertyChanged;
         base.OnClosed(e);
@@ -220,7 +247,11 @@ public partial class MainWindow : Window
         // Popup은 왼쪽 끝을 맞추므로 너비의 차이의 반만큼 옮겨 버튼 가운데에 맞춘다.
         WindowsMenu.HorizontalOffset = (WindowsButton.ActualWidth - WindowsPanel.Width) / 2 - WindowsPanel.Margin.Left;
         NewWindowItem.Focus();
+        Unfold(WindowsPanel);
     }
+
+    /// <summary>메뉴처럼 아래로 뜨는 창을 위쪽 가운데에서부터 펼친다.</summary>
+    private static void Unfold(UIElement panel) => Motion.Appear(panel, new Vector(0, -6), 0.92, new Point(0.5, 0));
 
     private void WindowsMenu_PreviewKeyDown(object sender, KeyEventArgs e)
     {
@@ -274,6 +305,9 @@ public partial class MainWindow : Window
     private Button? _promptButton;
     private bool _choseTray;
 
+    /// <summary>묻는 중인지. 답한 뒤에도 물음이 잠깐 남아 흐려지므로 Prompt.IsVisible로는 알 수 없다.</summary>
+    private bool IsAsking => !Page.IsEnabled;
+
     /// <param name="panel">보여 줄 물음. ClosePanel이나 DeletePanel.</param>
     /// <param name="first">먼저 포커스를 받을 버튼.</param>
     private void ShowPrompt(UIElement panel, Button first)
@@ -281,6 +315,9 @@ public partial class MainWindow : Window
         foreach (UIElement other in PromptPanels.Children)
             other.Visibility = other == panel ? Visibility.Visible : Visibility.Collapsed;
         Prompt.Visibility = Visibility.Visible;
+        Prompt.IsHitTestVisible = true;
+        Motion.Appear(Prompt);
+        Motion.Appear(PromptCard, new Vector(0, Motion.Far), Motion.Small);
         Page.IsEnabled = false;
         _promptButton = first;
         first.Focus();
@@ -288,8 +325,11 @@ public partial class MainWindow : Window
 
     private void HidePrompt()
     {
-        Prompt.Visibility = Visibility.Collapsed;
+        if (!IsAsking)
+            return;
         Page.IsEnabled = true;
+        Prompt.IsHitTestVisible = false;
+        Motion.Disappear(Prompt, () => Prompt.Visibility = Visibility.Collapsed);
     }
 
     /// <summary>고른 것을 저장하고 다시 닫는다. 이제는 묻지 않고 고른 대로 된다.</summary>
@@ -587,6 +627,28 @@ public partial class MainWindow : Window
 
     // ───────── 지우기와 되돌리기 ─────────
 
+    /// <summary>지울 줄의 그림을 남겨 흐려지게 한다. 지운 뒤에는 줄이 없으므로 지우기 직전에 부른다.</summary>
+    private void LeaveGhosts(IReadOnlyList<TodoItemViewModel> items)
+    {
+        if (!Motion.IsOn || !TodoPage.IsVisible)
+            return;
+        foreach (var item in items)
+        {
+            if (TodoItems.ItemContainerGenerator.ContainerFromItem(item) is not FrameworkElement row)
+                continue;
+            var top = row.TranslatePoint(new Point(), ListScroll).Y;
+            if (top + row.ActualHeight > 0 && top < ListScroll.ActualHeight) // 스크롤해서 안 보이는 줄은 그리지 않는다.
+                Motion.LeaveGhost(RowGhosts, row, bleed: 12, scale: Motion.Small);
+        }
+    }
+
+    /// <summary>목록 아래의 선과 버튼은 나올 때만 서서히 나온다.</summary>
+    private void BottomPart_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if ((bool)e.NewValue && IsLoaded)
+            Motion.Appear((UIElement)sender);
+    }
+
     private void DeleteDoneButton_Click(object sender, RoutedEventArgs e)
     {
         _bottomRowClickedAt = Environment.TickCount64;
@@ -715,7 +777,7 @@ public partial class MainWindow : Window
     /// <summary>지금 보이는 화면으로 포커스를 옮긴다. 설정 화면이면 입력칸이 숨어 있어 포커스를 받지 못한다.</summary>
     private void FocusPage()
     {
-        if (Prompt.IsVisible)
+        if (IsAsking)
             _promptButton?.Focus();
         else if (SettingsButton.IsChecked == true)
             SettingsButton.Focus();
@@ -723,8 +785,10 @@ public partial class MainWindow : Window
             InputBox.Focus();
     }
 
-    private void SettingsButton_Unchecked(object sender, RoutedEventArgs e) =>
-        GeneralButton.IsChecked = LookButton.IsChecked = HintsButton.IsChecked = false;
+    private void SettingsButton_Checked(object sender, RoutedEventArgs e) => Motion.Push(PageGhosts, TodoPage, SettingsPage, fromRight: true);
+
+    /// <summary>펼친 칸과 스크롤은 그대로 두어, 다시 열면 보던 곳부터 이어진다.</summary>
+    private void SettingsButton_Unchecked(object sender, RoutedEventArgs e) => Motion.Push(PageGhosts, SettingsPage, TodoPage, fromRight: false);
 
     /// <summary>글꼴이 크면 펼친 칸이 창 아래로 넘칠 수 있으므로 보이는 곳까지 스크롤한다.</summary>
     private void GeneralButton_Checked(object sender, RoutedEventArgs e)
@@ -788,30 +852,31 @@ public partial class MainWindow : Window
         LookPanel.BringIntoView();
     }
 
-    /// <summary>끄는 동안 창은 바로 바뀌지만, 파일에는 멈추고 나서 한 번만 쓴다.</summary>
-    private void TransparencySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    /// <summary>끄는 동안 값은 바로 바뀌지만, 파일에는 멈추고 나서 한 번만 쓴다.</summary>
+    private void Slider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        _transparencySaveTimer.Stop();
-        _transparencySaveTimer.Start();
+        _sliderSaveTimer.Stop();
+        _sliderSaveTimer.Start();
     }
 
-    private void SaveTransparency()
+    private void SaveSliders()
     {
-        if (!_transparencySaveTimer.IsEnabled)
+        if (!_sliderSaveTimer.IsEnabled)
             return;
-        _transparencySaveTimer.Stop();
-        _viewModel.Settings.SaveTransparency();
+        _sliderSaveTimer.Stop();
+        _viewModel.Settings.SaveSliders();
     }
 
     /// <summary>
     /// 손잡이가 아닌 곳을 누르면 Slider가 손잡이를 그 자리로 옮기고 끝낸다.
     /// 이어서 손잡이도 눌린 것으로 해 주어, 놓지 않고 그대로 끌 수 있게 한다.
     /// </summary>
-    private void TransparencySlider_Pressed(object sender, MouseButtonEventArgs e)
+    private void Slider_Pressed(object sender, MouseButtonEventArgs e)
     {
-        if (!e.Handled || TransparencySlider.Template.FindName("PART_Track", TransparencySlider) is not Track { Thumb: { } thumb })
+        var slider = (Slider)sender;
+        if (!e.Handled || slider.Template.FindName("PART_Track", slider) is not Track { Thumb: { } thumb })
             return;
-        TransparencySlider.UpdateLayout(); // 손잡이가 옮겨진 자리에서 끌기를 시작해야 한다.
+        slider.UpdateLayout(); // 손잡이가 옮겨진 자리에서 끌기를 시작해야 한다.
         thumb.RaiseEvent(new MouseButtonEventArgs(e.MouseDevice, e.Timestamp, e.ChangedButton) { RoutedEvent = MouseLeftButtonDownEvent });
     }
 
@@ -836,7 +901,7 @@ public partial class MainWindow : Window
     // Preview가 아닌 KeyDown이라서, 제목 고치기나 글꼴 목록이 먼저 쓴 Esc는 여기까지 오지 않는다.
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        if (e.Key == Key.Escape && Prompt.IsVisible)
+        if (e.Key == Key.Escape && IsAsking)
         {
             HidePrompt(); // 고르지 않았으므로 다음에 다시 묻는다.
             FocusPage();
@@ -890,8 +955,13 @@ public partial class MainWindow : Window
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         IsKeyboardMode = true;
+        if (_isHiding)
+        {
+            e.Handled = true; // 사라지는 창에 글자가 들어가지 않게 한다.
+            return;
+        }
 
-        if (e.Key == Key.F2 && !Prompt.IsVisible && !ColorPopup.IsOpen && !DuePopup.IsOpen)
+        if (e.Key == Key.F2 && !IsAsking && !ColorPopup.IsOpen && !DuePopup.IsOpen)
         {
             // 할 일에 포커스가 있으면 그 할 일을, 아니면 제목을 고친다.
             if (RowIndexOf(Keyboard.FocusedElement) is >= 0 and var index)
@@ -905,19 +975,19 @@ public partial class MainWindow : Window
             UndoDelete();
             e.Handled = true;
         }
-        else if (e.Key == Key.N && Keyboard.Modifiers == ModifierKeys.Control && !Prompt.IsVisible)
+        else if (e.Key == Key.N && Keyboard.Modifiers == ModifierKeys.Control && !IsAsking)
         {
             OpenNew();
             e.Handled = true;
         }
-        else if (e.Key == Key.W && Keyboard.Modifiers == ModifierKeys.Control && !Prompt.IsVisible)
+        else if (e.Key == Key.W && Keyboard.Modifiers == ModifierKeys.Control && !IsAsking)
         {
             // 창이 숨으면 다음 창이 포커스를 받으므로, 누르고 있는 동안의 반복까지 받으면 창이 줄줄이 닫힌다.
             if (!e.IsRepeat)
                 Close();
             e.Handled = true;
         }
-        else if (e.Key == Key.L && Keyboard.Modifiers == ModifierKeys.Control && !Prompt.IsVisible)
+        else if (e.Key == Key.L && Keyboard.Modifiers == ModifierKeys.Control && !IsAsking)
         {
             if (!e.IsRepeat)
                 OpenLists();
@@ -1022,9 +1092,23 @@ public partial class MainWindow : Window
 
     private void TodoItems_Click(object sender, RoutedEventArgs e)
     {
+        if (e.OriginalSource is CheckBox check)
+            ShowChecked(check, RowIndexOf(check));
         // Click은 Command보다 먼저 온다. 아직 지워지기 전이라 몇 번째 줄인지 알 수 있다.
         if (e.OriginalSource is Button)
             FocusRowLater(RowIndexOf(e.OriginalSource));
+    }
+
+    /// <summary>
+    /// 체크 표시를 그리고 줄을 살짝 눌렀다 놓는다. 직접 눌렀을 때만 보이도록 IsChecked의 트리거가 아니라 여기서 한다.
+    /// 트리거로 하면 창을 열거나 지운 할 일을 되살릴 때도 완료한 줄마다 체크를 새로 그린다.
+    /// </summary>
+    private void ShowChecked(CheckBox check, int index)
+    {
+        if (check.IsChecked == true && check.Template.FindName("Mark", check) is Path mark)
+            Motion.Draw(mark, length: 14.6);
+        if (TodoPart<Grid>(index, "Row") is { } row)
+            Motion.Dip(row);
     }
 
     /// <summary>지우거나 되살린 뒤에 포커스를 옮긴다. 마지막 줄을 지웠으면 그 앞줄로 간다. 목록이 바뀐 직후에는 줄이 아직 만들어지지 않았으므로 화면에 반영된 다음에 옮긴다.</summary>
@@ -1074,6 +1158,7 @@ public partial class MainWindow : Window
         ColorPopup.PlacementTarget = row;
         ColorPopup.HorizontalOffset = (row.ActualWidth - ColorPanel.Width) / 2;
         ColorPopup.IsOpen = true;
+        Unfold(ColorPanel);
         FocusChoice(Math.Max(0, ColorChoices.Items.Cast<ColorChoice>().ToList().FindIndex(c => c.IsCurrent)));
     }
 
@@ -1308,6 +1393,7 @@ public partial class MainWindow : Window
         // 아직 누르고 있으면 손을 떼는 것도 바깥을 누른 것으로 보고 닫힌다. 뗄 때까지는 닫히지 않게 해 둔다.
         DuePopup.StaysOpen = Mouse.LeftButton == MouseButtonState.Pressed;
         DuePopup.IsOpen = true;
+        Unfold(DuePanel);
         // 마우스로 열었으면 어느 버튼에도 테두리가 생기지 않게 창 자체에 포커스를 둔다. Esc와 Tab은 여기서도 된다.
         if (IsKeyboardMode)
             (_viewModel.DueEditor.Repeats ? RepeatsButton : OnceButton).Focus();
@@ -1473,6 +1559,7 @@ public partial class MainWindow : Window
 
     private void FontPopup_Opened(object? sender, EventArgs e)
     {
+        Unfold(FontPanel);
         _viewModel.Settings.LoadFonts();
         if (FontListBox.SelectedItem is not { } selected)
         {

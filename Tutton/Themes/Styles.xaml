@@ -103,6 +103,7 @@
 
     <!-- 제목줄의 둥근 버튼. Button과 ToggleButton이 같은 템플릿을 쓴다. -->
     <Style x:Key="RoundButton" TargetType="ButtonBase">
+        <Setter Property="c:Motion.IsDown" Value="{Binding IsPressed, RelativeSource={RelativeSource Self}}" />
         <Setter Property="Width" Value="32" />
         <Setter Property="Height" Value="32" />
         <Setter Property="Margin" Value="{DynamicResource ButtonGap}" />
@@ -142,6 +143,7 @@
     </Style>
 
     <Style x:Key="DeleteButton" TargetType="Button">
+        <Setter Property="c:Motion.IsDown" Value="{Binding IsPressed, RelativeSource={RelativeSource Self}}" />
         <Setter Property="Width" Value="28" />
         <Setter Property="Height" Value="28" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
@@ -164,6 +166,7 @@
 
     <!-- 눈에 덜 띄어야 하는 글자 버튼. 삭제 버튼처럼 마우스를 올렸을 때만 바탕이 보인다. -->
     <Style x:Key="QuietButton" TargetType="Button">
+        <Setter Property="c:Motion.IsDown" Value="{Binding IsPressed, RelativeSource={RelativeSource Self}}" />
         <Setter Property="MinHeight" Value="30" />
         <Setter Property="HorizontalAlignment" Value="Center" />
         <Setter Property="Foreground" Value="{DynamicResource DoneTextBrush}" />
@@ -208,6 +211,7 @@
     </Style>
 
     <Style x:Key="TodoCheckBox" TargetType="CheckBox">
+        <Setter Property="c:Motion.IsDown" Value="{Binding IsPressed, RelativeSource={RelativeSource Self}}" />
         <Setter Property="Width" Value="{DynamicResource CheckSize}" />
         <Setter Property="Height" Value="{DynamicResource CheckSize}" />
         <Setter Property="BorderBrush" Value="{DynamicResource CheckEdgeBrush}" />
@@ -296,6 +300,7 @@
 
     <!-- 한 줄 안에 두는 작은 버튼 -->
     <Style x:Key="PillButton" TargetType="Button">
+        <Setter Property="c:Motion.IsDown" Value="{Binding IsPressed, RelativeSource={RelativeSource Self}}" />
         <Setter Property="MinHeight" Value="32" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
@@ -346,6 +351,7 @@
 
     <!-- 묻는 창에서 고르는 버튼. 할 일 한 줄과 같은 모양이다. -->
     <Style x:Key="ChoiceButton" TargetType="Button">
+        <Setter Property="c:Motion.IsDown" Value="{Binding IsPressed, RelativeSource={RelativeSource Self}}" />
         <Setter Property="MinHeight" Value="42" />
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource ItemFocusRing}" />
@@ -557,6 +563,7 @@
 
     <!-- 창에서 마지막에 누르는 버튼 하나. 색을 채워 다른 버튼과 구분한다. -->
     <Style x:Key="PrimaryButton" TargetType="Button">
+        <Setter Property="c:Motion.IsDown" Value="{Binding IsPressed, RelativeSource={RelativeSource Self}}" />
         <Setter Property="Height" Value="34" />
         <Setter Property="Foreground" Value="{DynamicResource SurfaceBrush}" />
         <Setter Property="FontWeight" Value="Bold" />

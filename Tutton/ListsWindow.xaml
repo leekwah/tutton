@@ -114,7 +114,7 @@
         <!-- 할 일이 남은 창을 지우기 전에 묻는 창. 떠 있는 동안 뒤의 Page는 꺼 두어 Tab이 이 안에서만 돈다. -->
         <Grid x:Name="Prompt" Visibility="Collapsed" RenderOptions.ClearTypeHint="Enabled">
             <Border Background="{DynamicResource ScrimBrush}" CornerRadius="{DynamicResource WindowRadius}" />
-            <Grid Margin="22,0" VerticalAlignment="Center">
+            <Grid x:Name="PromptCard" Margin="22,0" VerticalAlignment="Center">
                 <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="{DynamicResource WindowRadius}"
                         Effect="{DynamicResource MenuShadow}" />
                 <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource EdgeBrush}"

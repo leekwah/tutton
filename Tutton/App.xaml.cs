@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Tutton.Controls;
 using Tutton.Services;
 using Tutton.ViewModels;
 
@@ -42,6 +43,12 @@ public partial class App : Application
 
         var settings = new SettingsViewModel(store, new StartupRegistration(), new UpdateViewModel(_updater), new FontCatalog(),
             (ThemeOption[])FindResource("Themes"), (NoteColor[])FindResource("NoteColors"), WindowsMode.IsDark());
+        Motion.Time = settings.MotionTime;
+        settings.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(SettingsViewModel.MotionTime))
+                Motion.Time = settings.MotionTime;
+        };
         var lists = new TodoLists(store, settings, new ColorList(store, (TodoColor[])FindResource("DefaultColors")));
         var windows = _windows = new ListWindows(store, lists, settings);
         windows.Exited += Shutdown; // ShutdownMode가 OnExplicitShutdown이라 창이 닫혀도 저절로 끝나지 않는다.
@@ -52,7 +59,7 @@ public partial class App : Application
             resetTransparency: () =>
             {
                 settings.Transparency = 0;
-                settings.SaveTransparency();
+                settings.SaveSliders();
                 windows.ShowAll();
             },
             checkUpdate: windows.CheckUpdate, exit: windows.Exit);

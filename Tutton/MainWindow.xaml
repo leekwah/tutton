@@ -274,9 +274,9 @@
                                     <Path Style="{StaticResource IconPath}" StrokeThickness="1.5"
                                           Data="M4,3.5 V1.7 A1.2,1.2 0 0 1 5.2,0.5 H11.3 A1.2,1.2 0 0 1 12.5,1.7 V7.8 A1.2,1.2 0 0 1 11.3,9 H9.5 M1.7,4 H7.8 A1.2,1.2 0 0 1 9,5.2 V11.3 A1.2,1.2 0 0 1 7.8,12.5 H1.7 A1.2,1.2 0 0 1 0.5,11.3 V5.2 A1.2,1.2 0 0 1 1.7,4 Z" />
                                 </ToggleButton>
-                                <!-- 눌린 동안 할 일 대신 설정 화면이 보인다. 화면 전환은 아래 TodoPage와 SettingsPage가 이 버튼을 보고 한다. -->
+                                <!-- 눌린 동안 할 일 대신 설정 화면이 보인다. 화면 전환은 Motion.Push가 한다. -->
                                 <ToggleButton x:Name="SettingsButton" Style="{StaticResource RoundButton}" ToolTip="설정"
-                                              AutomationProperties.Name="설정" Unchecked="SettingsButton_Unchecked">
+                                              AutomationProperties.Name="설정" Checked="SettingsButton_Checked" Unchecked="SettingsButton_Unchecked">
                                     <Path Style="{StaticResource IconPath}" StrokeThickness="1.5"
                                           Data="M5,2.3 L5.2,0.2 L7.8,0.2 L8,2.3 L9.4,3.1 L11.3,2.3 L12.6,4.5 L10.9,5.7 L10.9,7.3 L12.6,8.5 L11.3,10.7 L9.4,9.9 L8,10.7 L7.8,12.8 L5.2,12.8 L5,10.7 L3.6,9.9 L1.7,10.7 L0.4,8.5 L2.1,7.3 L2.1,5.7 L0.4,4.5 L1.7,2.3 L3.6,3.1 Z M8.2,6.5 A1.7,1.7 0 1 1 4.8,6.5 A1.7,1.7 0 1 1 8.2,6.5" />
                                 </ToggleButton>
@@ -314,18 +314,9 @@
                         </DockPanel>
                     </Border>
 
-                    <Grid>
+                    <Grid ClipToBounds="True">
                         <!-- Tab은 적은 순서대로 움직인다. 아래쪽 것을 먼저 적어야 하는 DockPanel 대신 Grid로 두고, 보이는 순서대로 적는다. -->
                         <Grid x:Name="TodoPage">
-                            <Grid.Style>
-                                <Style TargetType="Grid">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsChecked, ElementName=SettingsButton}" Value="True">
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Grid.Style>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
@@ -385,6 +376,8 @@
                             </ListBox>
 
                             <Grid Grid.Row="2" Margin="0,0,0,4">
+                                <!-- 지운 줄의 그림이 잠깐 남아 흐려지는 곳. 올라오는 줄에 가려지도록 목록보다 뒤에 둔다. -->
+                                <Canvas x:Name="RowGhosts" ClipToBounds="True" IsHitTestVisible="False" />
                                 <ScrollViewer x:Name="ListScroll" Style="{StaticResource ThinScrollViewer}">
                                     <DockPanel MinHeight="{Binding ViewportHeight, ElementName=ListScroll}">
                                         <ItemsControl x:Name="TodoItems" ItemsSource="{Binding VisibleItems}" ItemTemplate="{StaticResource TodoItemTemplate}"
@@ -393,7 +386,13 @@
                                                       MouseLeftButtonDown="TodoItems_MouseLeftButtonDown"
                                                       MouseMove="TodoItems_MouseMove" MouseLeftButtonUp="TodoItems_MouseLeftButtonUp"
                                                       LostMouseCapture="TodoItems_LostMouseCapture"
-                                                      MouseRightButtonUp="TodoItems_MouseRightButtonUp" />
+                                                      MouseRightButtonUp="TodoItems_MouseRightButtonUp">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <c:RowsPanel />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                        </ItemsControl>
                                         <Border Margin="14,0" Background="{DynamicResource RuledBrush}" IsHitTestVisible="False" />
                                     </DockPanel>
                                 </ScrollViewer>
@@ -413,7 +412,7 @@
                             </Grid>
 
                             <!-- 아래에 버튼이 하나라도 있을 때만 목록과 나누는 선을 긋는다. -->
-                            <Border Grid.Row="3" Height="1" Margin="14,0,14,6" Background="{DynamicResource DividerBrush}">
+                            <Border Grid.Row="3" Height="1" Margin="14,0,14,6" Background="{DynamicResource DividerBrush}" IsVisibleChanged="BottomPart_IsVisibleChanged">
                                 <Border.Style>
                                     <Style TargetType="Border">
                                         <Style.Triggers>
@@ -437,7 +436,8 @@
                                        KeyboardNavigation.TabNavigation="Local" PreviewKeyDown="BottomRow_PreviewKeyDown"
                                        PreviewMouseLeftButtonDown="BottomRow_PreviewMouseLeftButtonDown">
                                 <Button x:Name="UndoButton" DockPanel.Dock="Right" Margin="0,0,0,10" TabIndex="1"
-                                        Content="삭제 취소" ToolTip="Ctrl+Z를 눌러도 돼요" Click="UndoButton_Click">
+                                        Content="삭제 취소" ToolTip="Ctrl+Z를 눌러도 돼요" Click="UndoButton_Click"
+                                        IsVisibleChanged="BottomPart_IsVisibleChanged">
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource QuietButton}">
                                             <Style.Triggers>
@@ -449,7 +449,8 @@
                                     </Button.Style>
                                 </Button>
                                 <Button x:Name="DeleteDoneButton" Margin="0,0,0,10" TabIndex="0"
-                                        ToolTip="지운 뒤에 되돌릴 수 있어요" Click="DeleteDoneButton_Click">
+                                        ToolTip="지운 뒤에 되돌릴 수 있어요" Click="DeleteDoneButton_Click"
+                                        IsVisibleChanged="BottomPart_IsVisibleChanged">
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource QuietButton}">
                                             <Style.Triggers>
@@ -464,17 +465,7 @@
                             </DockPanel>
                         </Grid>
 
-                        <DockPanel x:Name="SettingsPage">
-                            <DockPanel.Style>
-                                <Style TargetType="DockPanel">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsChecked, ElementName=SettingsButton}" Value="True">
-                                            <Setter Property="Visibility" Value="Visible" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </DockPanel.Style>
+                        <DockPanel x:Name="SettingsPage" Visibility="Collapsed">
                             <ScrollViewer Style="{StaticResource ThinScrollViewer}" Margin="0,0,0,4">
                                 <StackPanel Margin="14,5,14,2">
                                     <!-- 위쪽은 이 창에만, 선 아래는 모든 창에 적용된다. -->
@@ -664,7 +655,16 @@
                                         </DockPanel>
                                         <Slider x:Name="TransparencySlider" Style="{StaticResource SettingSlider}" AutomationProperties.Name="투명도"
                                                 Maximum="{Binding Settings.MaxTransparency, Mode=OneTime}" Value="{Binding Settings.Transparency}"
-                                                SmallChange="1" LargeChange="10" ValueChanged="TransparencySlider_ValueChanged" />
+                                                SmallChange="1" LargeChange="10" ValueChanged="Slider_ValueChanged" />
+                                        <DockPanel Margin="6,7,6,3">
+                                            <TextBlock Text="움직임 시간" Foreground="{DynamicResource DoneTextBrush}" />
+                                            <TextBlock Text="{Binding Settings.MotionText}" TextAlignment="Right"
+                                                       Foreground="{DynamicResource DoneTextBrush}" />
+                                        </DockPanel>
+                                        <Slider x:Name="MotionSlider" Style="{StaticResource SettingSlider}" AutomationProperties.Name="움직임 시간"
+                                                Maximum="{Binding Settings.MaxMotion, Mode=OneTime}" Value="{Binding Settings.MotionMilliseconds}"
+                                                TickFrequency="20" IsSnapToTickEnabled="True"
+                                                SmallChange="20" LargeChange="100" ValueChanged="Slider_ValueChanged" />
                                         <ToggleButton x:Name="HintsButton" Style="{StaticResource SettingExpander}" Margin="{DynamicResource RowGap}"
                                                       Checked="HintsButton_Checked">
                                             <TextBlock Text="문구 설정" />
@@ -692,6 +692,8 @@
                                 </StackPanel>
                             </ScrollViewer>
                         </DockPanel>
+                        <!-- 할 일과 설정을 오갈 때 보던 화면의 그림이 잠깐 남는 곳 -->
+                        <Canvas x:Name="PageGhosts" ClipToBounds="True" IsHitTestVisible="False" />
                     </Grid>
                 </DockPanel>
             </Border>
@@ -700,7 +702,7 @@
         <!-- 묻는 창. 떠 있는 동안 뒤의 Page는 꺼 두어 Tab이 이 안에서만 돈다. -->
         <Grid x:Name="Prompt" Visibility="Collapsed" RenderOptions.ClearTypeHint="Enabled">
             <Border Background="{DynamicResource ScrimBrush}" CornerRadius="{DynamicResource WindowRadius}" />
-            <Grid Margin="22,0" VerticalAlignment="Center">
+            <Grid x:Name="PromptCard" Margin="22,0" VerticalAlignment="Center">
                 <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="{DynamicResource WindowRadius}"
                         Effect="{DynamicResource MenuShadow}" />
                 <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource EdgeBrush}"
@@ -998,7 +1000,7 @@
         <Popup x:Name="FontPopup" Placement="Bottom" PlacementTarget="{Binding ElementName=FontButton}"
                VerticalOffset="6" StaysOpen="False" AllowsTransparency="True"
                Opened="FontPopup_Opened">
-            <Grid Margin="14" Width="{Binding ActualWidth, ElementName=FontButton}" MaxHeight="246" PreviewKeyDown="FontPopup_PreviewKeyDown">
+            <Grid x:Name="FontPanel" Margin="14" Width="{Binding ActualWidth, ElementName=FontButton}" MaxHeight="246" PreviewKeyDown="FontPopup_PreviewKeyDown">
                 <Border Style="{StaticResource PanelShadowLayer}" />
                 <Border Style="{StaticResource PanelSurface}">
                     <ListBox x:Name="FontListBox" Style="{StaticResource FontList}" RenderOptions.ClearTypeHint="Enabled"

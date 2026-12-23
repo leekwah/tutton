@@ -83,6 +83,9 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>마감일과 반복을 정하는 창의 값.</summary>
     public DueEditorViewModel DueEditor { get; }
 
+    /// <summary>할 일을 지우기 직전에 알린다. 아직 화면에 있을 때 마지막 모습을 남길 수 있다.</summary>
+    public event Action<IReadOnlyList<TodoItemViewModel>>? Removing;
+
     public ICommand AddCommand { get; }
     public ICommand DeleteCommand { get; }
 
@@ -233,6 +236,7 @@ public sealed class MainViewModel : ObservableObject
         List<(int Index, TodoItemViewModel Item)> deleted = [.. Items.Index().Where(row => match(row.Item))];
         if (deleted.Count == 0)
             return;
+        Removing?.Invoke([.. deleted.Select(row => row.Item)]);
         // 앞에서부터 지우면 뒤의 번호가 당겨지므로 뒤에서부터 지운다.
         foreach (var (index, item) in Enumerable.Reverse(deleted))
         {
