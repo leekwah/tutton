@@ -48,7 +48,7 @@ public sealed class TodoItemViewModel(string text, bool isDone = false, string? 
         set => Set(ref _isPicked, value);
     }
 
-    /// <summary>끌어서 옮기는 중인지. 줄이 떠오른 모습을 보여 주는 데만 쓴다.</summary>
+    /// <summary>끌어서 옮기거나 저절로 옮겨 가는 중인지. 줄이 떠오른 모습을 보여 주는 데만 쓴다.</summary>
     public bool IsDragged
     {
         get => _isDragged;
@@ -99,6 +99,12 @@ public sealed class TodoItemViewModel(string text, bool isDone = false, string? 
 
     /// <summary>반복하는 할 일을 완료한 날. MainViewModel이 맞춰 준다. 저장되는 값이다.</summary>
     public DateOnly? DoneOn { get; set; }
+
+    /// <summary>완료한 순서. 클수록 나중에 완료했다. 완료하지 않은 할 일에서는 뜻이 없고 저장할 때 0으로 적는다. MainViewModel이 맞춰 준다. 저장되는 값이다.</summary>
+    public int DoneOrder { get; set; }
+
+    /// <summary>완료해서 목록 아래로 내려가 있는지. 체크하고 조금 뒤에 내려가므로 <see cref="IsDone"/>과 잠깐 다를 수 있다.</summary>
+    public bool IsSunk { get; set; }
 
     public bool HasDue => _due is not null;
     public bool IsRepeating => _due is { IsRepeating: true };

@@ -21,6 +21,9 @@ public sealed class AppState
     /// <summary>숨긴 창을 어디서 다시 여는지 알려 준 적이 있는지. 처음 숨길 때 한 번만 알린다.</summary>
     public bool KnowsTray { get; set; }
 
+    /// <summary>완료한 할 일을 목록의 맨 아래로 보내 보여 줄지.</summary>
+    public bool SinkDone { get; set; } = true;
+
     /// <summary>선택한 글꼴의 <c>FontOption.Key</c>. null이면 기본 글꼴.</summary>
     public string? Font { get; set; }
 
@@ -93,6 +96,9 @@ public sealed class TodoItem
 
     /// <summary>반복하는 할 일을 완료한 날. 다음 반복하는 날이 되면 체크를 푸는 데 쓴다. 그 밖에는 null.</summary>
     public DateOnly? DoneOn { get; set; }
+
+    /// <summary>완료한 순서. 클수록 나중에 완료했다. 완료하지 않았거나 이 값이 없던 때에 완료한 것은 0이다.</summary>
+    public int DoneOrder { get; set; }
 }
 
 /// <summary>

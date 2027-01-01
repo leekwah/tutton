@@ -20,6 +20,16 @@ public sealed class RowsPanel : StackPanel
     private UIElement? _dragged;
     private int _target;
 
+    /// <summary>끄는 줄이 들어갈 수 있는 첫 자리와 마지막 자리.</summary>
+    private (int First, int Last) _within;
+
+    /// <summary>다음 배치가 끝나면 다른 줄을 차례로 지나갈 줄들. 없으면 null.</summary>
+    private HashSet<UIElement>? _travelers;
+    private Action<UIElement, TimeSpan, TimeSpan>? _started;
+
+    /// <summary>떠오른 줄의 그림자까지 화면 밖으로 나가는 거리.</summary>
+    private const double TravelMargin = 16;
+
     protected override void OnVisualChildrenChanged(DependencyObject? added, DependencyObject? removed)
     {
         base.OnVisualChildrenChanged(added, removed);
@@ -58,6 +68,12 @@ public sealed class RowsPanel : StackPanel
         // 모아 보기를 바꾸면 줄이 모두 새로 만들어진다. 목록이 통째로 바뀐 것이므로 움직이지 않는다.
         if (hadRows && !Children.Cast<UIElement>().Any(before.ContainsKey))
             return;
+        if (_travelers is { } travelers)
+        {
+            _travelers = null;
+            Travel(travelers, before);
+            return;
+        }
         foreach (UIElement row in Children)
         {
             var isNew = !before.TryGetValue(row, out var from);
@@ -71,14 +87,71 @@ public sealed class RowsPanel : StackPanel
         }
     }
 
+    // ───────── 다른 줄을 지나 옮겨 가기 ─────────
+
+    /// <summary>이어서 목록을 바꾸면 <paramref name="rows"/>가 떠올라 다른 줄을 지나 새 자리로 가고, 지나친 줄은 그때마다 차례로 비켜난다.</summary>
+    /// <param name="started">떠난 줄마다 부른다. 시간은 내려앉기 시작할 때까지 남은 시간과, 내려앉는 데 걸리는 시간이다. 보이지 않거나 움직임을 껐으면 부르지 않는다.</param>
+    public void BeginTravel(IEnumerable<UIElement> rows, Action<UIElement, TimeSpan, TimeSpan> started)
+    {
+        Watch();
+        if (_before is null)
+            return;
+        _travelers = [.. rows];
+        _started = started;
+        foreach (var row in _travelers)
+            SetZIndex(row, 1);
+        InvalidateArrange(); // 자리가 그대로여도 배치가 한 번 지나가야 _before를 비운다.
+    }
+
+    private void Travel(HashSet<UIElement> travelers, Dictionary<UIElement, double> before)
+    {
+        List<(UIElement Row, double Offset, double To)> moved = [];
+        foreach (UIElement row in Children)
+        {
+            if (!before.TryGetValue(row, out var from))
+                continue;
+            var to = TopOf(row) - Motion.SlidingOffset(row);
+            // 화면 밖에서 밖으로 가더라도 사이에 화면을 지나가면 보인다.
+            var isSeen = Math.Max(from, to) + row.RenderSize.Height > 0 && Math.Min(from, to) < Viewer.ViewportHeight;
+            if (isSeen && Math.Abs(from - to) > 0.5)
+                moved.Add((row, from - to, to));
+            else
+            {
+                Motion.Place(row, 0);
+                SetZIndex(row, 0);
+            }
+        }
+        // 내려가는 줄은 위에서부터, 올라가는 줄은 아래에서부터 다른 줄을 지나친다.
+        List<(UIElement Row, double Offset, double To)> passed = [.. moved.Where(m => !travelers.Contains(m.Row)).OrderBy(m => m.To)];
+        var rising = passed.Where(m => m.Offset > 0).ToList();
+        var sinking = passed.Where(m => m.Offset < 0).Reverse().ToList();
+        var count = Math.Max(1, Math.Max(rising.Count, sinking.Count));
+        var (leavesDown, leavesUp) = (false, false);
+        foreach (var (row, offset, to) in moved.Where(m => travelers.Contains(m.Row)))
+        {
+            // 화면 밖의 먼 자리까지 같은 시간에 가면 순식간에 사라져 버린다. 화면 바로 바깥까지만 가는 것으로 보여 준다.
+            var (top, bottom) = (-row.RenderSize.Height - TravelMargin, Viewer.ViewportHeight + TravelMargin);
+            leavesDown |= to > bottom;
+            leavesUp |= to < top;
+            var (wait, length) = Motion.Travel(row, Math.Clamp(to + offset, top, bottom) - to, Math.Clamp(to, top, bottom) - to, count);
+            _started?.Invoke(row, wait, length);
+        }
+        foreach (var (turn, row) in rising.Index())
+            Motion.StepAside(row.Row, row.Offset, turn, count, leavesDown);
+        foreach (var (turn, row) in sinking.Index())
+            Motion.StepAside(row.Row, row.Offset, turn, count, leavesUp);
+    }
+
     // ───────── 끌어서 옮기기 ─────────
 
     // 끄는 동안에는 목록을 바꾸지 않는다. 다른 줄이 비켜난 것처럼 보이게만 하고, 놓을 때 한 번만 옮긴다.
     // 그래서 그만두면 되돌릴 것도 저장할 것도 없다.
 
-    public void BeginDrag(UIElement row)
+    /// <param name="within">줄이 들어갈 수 있는 첫 자리와 마지막 자리.</param>
+    public void BeginDrag(UIElement row, (int First, int Last) within)
     {
         _dragged = row;
+        _within = within;
         _target = Children.IndexOf(row);
         SetZIndex(row, 1);
         Motion.Lift(row, true);
@@ -94,13 +167,13 @@ public sealed class RowsPanel : StackPanel
 
         // 끄는 줄을 뺀 나머지를 차례로 쌓아 보며, 끄는 줄과 가장 가까운 틈을 찾는다. 줄마다 높이가 달라도 맞는다.
         List<UIElement> others = [.. Children.Cast<UIElement>().Where(other => other != row)];
-        var (target, gap, nearest) = (0, 0.0, Math.Abs(top));
-        for (var i = 0; i < others.Count; i++)
+        var (target, gap, nearest) = (-1, 0.0, double.PositiveInfinity);
+        for (var i = 0; i <= others.Count; i++)
         {
-            gap += others[i].RenderSize.Height;
-            if (Math.Abs(top - gap) >= nearest)
-                continue;
-            (target, nearest) = (i + 1, Math.Abs(top - gap));
+            if (i >= _within.First && i <= _within.Last && Math.Abs(top - gap) < nearest)
+                (target, nearest) = (i, Math.Abs(top - gap));
+            if (i < others.Count)
+                gap += others[i].RenderSize.Height;
         }
         if (target == _target)
             return;

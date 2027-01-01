@@ -32,12 +32,16 @@ public partial class MainWindow : Window
     /// <summary>줄을 끌고 목록의 위나 아래 끝에서 이만큼 안으로 들어오면 목록이 저절로 넘어간다. 끝에 가까울수록 빠르고, 가장 빠를 때 1초에 이만큼 간다.</summary>
     private const double EdgeZone = 36, EdgeSpeed = 600;
 
+    /// <summary>체크하고 이만큼 뒤에 줄이 아래로 내려간다. 체크된 것을 볼 틈을 주고, 이어서 체크하는 동안 줄이 움직이지 않게 한다.</summary>
+    private static readonly TimeSpan ArrangeDelay = TimeSpan.FromSeconds(0.5);
+
     private readonly MainViewModel _viewModel;
     private readonly StateStore _store;
     private readonly ListWindows _windows;
     private readonly ThemeResources _theme;
     private readonly EnterInput _newTodoInput;
     private readonly DispatcherTimer _sliderSaveTimer = new() { Interval = TimeSpan.FromSeconds(0.4) };
+    private readonly DispatcherTimer _arrangeTimer = new() { Interval = ArrangeDelay };
     private readonly DispatcherTimer _holdTimer = new() { Interval = HoldTime };
     private bool _placedByKeyboard;
     private bool _isHiding;
@@ -49,6 +53,9 @@ public partial class MainWindow : Window
     private RowsPanel? _dragRows;
     private double _dragGrip;
     private TimeSpan _dragTime;
+
+    /// <summary>옮긴 자리에 내려앉는 중인 할 일과, 다 내려앉는 때를 재는 타이머.</summary>
+    private readonly Dictionary<TodoItemViewModel, DispatcherTimer> _landing = [];
     private TodoItemViewModel? _dueItem;
     private TodoItemViewModel? _coloringItem;
     private TodoColor? _editingColor;
@@ -67,6 +74,9 @@ public partial class MainWindow : Window
         ApplyLook();
         viewModel.Look.Changed += ApplyLook;
         viewModel.Removing += LeaveGhosts;
+        viewModel.Arrange(); // 창이 없는 동안 반복하는 할 일의 체크가 풀렸을 수 있다.
+        viewModel.ArrangeNeeded += ArrangeLater;
+        _arrangeTimer.Tick += ArrangeTimer_Tick;
         _shownFilter = viewModel.SelectedFilter;
         FilterList.SelectionChanged += FilterList_SelectionChanged;
         if (viewModel.State is { WindowWidth: { } width, WindowHeight: { } height })
@@ -1148,10 +1158,16 @@ public partial class MainWindow : Window
     /// <summary>그 줄의 체크로 포커스를 옮긴다. 줄이 없으면 입력칸으로 간다.</summary>
     private void FocusRow(int index)
     {
-        if (TodoPart<CheckBox>(index, "Check") is { } check)
-            check.Focus();
-        else
+        if (TodoPart<CheckBox>(index, "Check") is not { } check)
+        {
             InputBox.Focus();
+            return;
+        }
+        // 코드에서 옮긴 포커스는 WPF가 키보드로 옮긴 것으로 보고 테두리를 그린다. 마우스를 쓰는 중이면 테두리 없이 옮긴다.
+        if (!IsKeyboardMode)
+            check.FocusVisualStyle = null;
+        check.Focus();
+        check.ClearValue(FocusVisualStyleProperty);
     }
 
     /// <summary>TodoItemTemplate 안에서 이름으로 찾은 요소. 그 줄이 없으면 null.</summary>
@@ -1347,6 +1363,64 @@ public partial class MainWindow : Window
             DeleteColor(editing);
     }
 
+    // ───────── 완료한 할 일을 아래로 ─────────
+
+    /// <summary>이어서 체크하면 그때마다 다시 기다리므로, 마지막 체크 뒤에 한꺼번에 내려간다.</summary>
+    private void ArrangeLater()
+    {
+        _arrangeTimer.Stop();
+        _arrangeTimer.Start();
+    }
+
+    private void ArrangeTimer_Tick(object? sender, EventArgs e)
+    {
+        // 줄을 누르거나 고치는 중이거나 줄에 붙은 창이 떠 있으면, 끝날 때까지 기다렸다가 다시 본다.
+        if (_draggedItem is not null || _heldItem is not null || _editingItem is not null || ColorPopup.IsOpen || DuePopup.IsOpen
+            || (IsActive && Mouse.LeftButton == MouseButtonState.Pressed))
+            return;
+        _arrangeTimer.Stop();
+        Arrange();
+    }
+
+    private void Arrange()
+    {
+        List<(TodoItemViewModel Item, UIElement Row)> moving = [];
+        foreach (var item in _viewModel.Unsettled)
+        {
+            if (TodoItems.ItemContainerGenerator.ContainerFromItem(item) is UIElement row) // 걸러져 안 보이면 줄이 없다.
+                moving.Add((item, row));
+        }
+        // 자리를 옮긴 줄은 화면에서 잠깐 빠졌다가 들어가므로 포커스를 잃고, WPF가 엉뚱한 줄로 옮긴다.
+        // 지울 때처럼 그 자리에 올 줄로 먼저 옮겨 둔다. 이어서 다음 할 일을 체크할 수 있다.
+        var focused = RowIndexOf(Keyboard.FocusedElement);
+        var focusedItem = focused < 0 ? null : ItemAt(focused);
+        if (focusedItem is not null && moving.Any(m => m.Item == focusedItem))
+        {
+            var others = TodoItems.Items.Cast<TodoItemViewModel>().Index().Where(row => moving.All(m => m.Item != row.Item)).ToList();
+            // 내려가면 다음 줄이, 올라가면 앞줄이 그 자리에 온다.
+            var next = focusedItem.IsSunk
+                ? others.Where(row => row.Index < focused).Reverse().Concat(others.Where(row => row.Index > focused))
+                : others.Where(row => row.Index > focused).Concat(others.Where(row => row.Index < focused).Reverse());
+            if (next.Select(row => row.Item).FirstOrDefault() is { } neighbor)
+            {
+                focusedItem = neighbor;
+                FocusRow(TodoItems.Items.IndexOf(neighbor));
+            }
+        }
+        if (moving.Count > 0 && VisualTreeHelper.GetParent(moving[0].Row) is RowsPanel rows)
+        {
+            rows.BeginTravel(moving.Select(m => m.Row), (row, wait, length) =>
+            {
+                var item = moving.First(m => m.Row == row).Item;
+                LiftRow(item, true, Motion.Time * 0.4);
+                Land(item, wait, length);
+            });
+        }
+        _viewModel.Arrange();
+        if (focusedItem is not null)
+            FocusRowLater(TodoItems.Items.IndexOf(focusedItem));
+    }
+
     // ───────── 끌어서 옮기기 ─────────
 
     // 꾹 누르기와 같은 누름에서 갈라진다. 0.5초가 되기 전에 움직이면 끌기, 가만히 있으면 마감일 창이다.
@@ -1361,8 +1435,8 @@ public partial class MainWindow : Window
         _draggedItem = item;
         _dragRows = rows;
         _dragGrip = TranslatePoint(_heldAt, row).Y;
-        item.IsDragged = true;
-        rows.BeginDrag(row);
+        LiftRow(item, true, Motion.Time * 0.4);
+        rows.BeginDrag(row, _viewModel.RowsToMoveWithin(TodoItems.Items.IndexOf(item)));
         _dragTime = TimeSpan.Zero;
         CompositionTarget.Rendering += ScrollAtEdge;
         FollowMouse();
@@ -1405,19 +1479,38 @@ public partial class MainWindow : Window
         var from = TodoItems.Items.IndexOf(item);
         if (drop && from >= 0)
             _viewModel.Move(from, to);
-        Land(item);
+        Land(item, TimeSpan.Zero, Motion.Time);
     }
 
-    /// <summary>제자리에 다 내려앉을 때까지는 다른 줄보다 위에 떠 있는 모습으로 둔다.</summary>
-    private void Land(TodoItemViewModel item)
+    /// <summary>줄을 떠오른 모습으로 바꾸거나 되돌린다. 그림자는 줄의 크기와 같은 시간 동안 바뀌어야 하므로 트리거가 아니라 여기서 바꾼다.</summary>
+    private void LiftRow(TodoItemViewModel item, bool isUp, TimeSpan time)
     {
-        var timer = new DispatcherTimer { Interval = Motion.IsOn ? Motion.Time : TimeSpan.Zero };
+        item.IsDragged = isUp;
+        if (TodoPart<Border>(TodoItems.Items.IndexOf(item), "Lifted") is { } shadow)
+            Motion.Fade(shadow, isUp ? 1 : 0, time);
+    }
+
+    /// <summary>떠 있던 줄을 내려놓는다. 제자리에 닿을 때 그림자도 함께 사라진다.</summary>
+    /// <param name="wait">내려앉기 시작할 때까지의 시간.</param>
+    /// <param name="length">내려앉는 데 걸리는 시간.</param>
+    private void Land(TodoItemViewModel item, TimeSpan wait, TimeSpan length)
+    {
+        if (_landing.Remove(item, out var earlier))
+            earlier.Stop(); // 내려앉기 전에 다시 옮겼다.
+        var timer = new DispatcherTimer { Interval = wait };
+        _landing[item] = timer;
         timer.Tick += (_, _) =>
         {
+            if (item != _draggedItem && item.IsDragged)
+            {
+                LiftRow(item, false, length);
+                timer.Interval = length; // 아직 다른 줄 위를 지나는 중일 수 있어서, 위에 그리는 것은 멈출 때까지 둔다.
+                return;
+            }
             timer.Stop();
+            _landing.Remove(item);
             if (item == _draggedItem)
                 return; // 내려앉기 전에 다시 집었다.
-            item.IsDragged = false;
             if (TodoItems.ItemContainerGenerator.ContainerFromItem(item) is UIElement row)
                 Panel.SetZIndex(row, 0);
         };
@@ -1427,7 +1520,8 @@ public partial class MainWindow : Window
     /// <summary>키보드로 한 칸 옮긴다. 포커스는 옮긴 줄에 남는다.</summary>
     private void MoveRow(int from, int to)
     {
-        if (to < 0 || to >= TodoItems.Items.Count)
+        var (first, last) = _viewModel.RowsToMoveWithin(from);
+        if (to < first || to > last)
             return;
         _viewModel.Move(from, to);
         FocusRow(to);

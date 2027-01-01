@@ -14,12 +14,16 @@ public sealed class MainViewModel : ObservableObject
 
     private readonly StateStore _store;
     private readonly Stack<UndoStep> _undoSteps = new();
+
+    /// <summary><see cref="Items"/>를 화면에 보이는 순서로 늘어놓은 것. 완료해서 내려간 할 일이 뒤에 모여 있다.</summary>
+    private readonly ObservableCollection<TodoItemViewModel> _arranged = [];
     private string _title;
     private bool _isPinned;
     private IReadOnlyList<ColorFilter> _filters = [];
     private string? _filterKey;
     private bool _isFilterOpen;
     private int _undoOffers;
+    private bool _isRenewing;
 
     /// <param name="state">이 목록이 저장되는 곳. <paramref name="store"/>의 상태 안에 들어 있어야 한다.</param>
     public MainViewModel(StateStore store, ListState state, TodoLists lists, SettingsViewModel settings, ColorList colors)
@@ -40,7 +44,13 @@ public sealed class MainViewModel : ObservableObject
             {
                 Due = item.Due is { IsValid: true } due ? due : null,
                 DoneOn = item.DoneOn,
+                DoneOrder = item.DoneOrder,
             }));
+        // 완료한 순서를 적지 않던 때의 할 일은 모두 0이다. 원래 순서대로 번호를 붙여 둔다. OrderBy는 값이 같으면 순서를 지킨다.
+        foreach (var (index, item) in Items.Where(i => i.IsDone).OrderBy(i => i.DoneOrder).ToList().Index())
+            item.DoneOrder = index + 1;
+        Arrange();
+        settings.PropertyChanged += OnSettingChanged;
 
         Palette.Changed += () =>
         {
@@ -48,16 +58,17 @@ public sealed class MainViewModel : ObservableObject
                 ApplyColor(item);
             UpdateFilters();
         };
-        VisibleItems = new ListCollectionView(Items);
+        VisibleItems = new ListCollectionView(_arranged);
         UpdateFilters();
 
         AddCommand = new RelayCommand<string>(Add);
         DeleteCommand = new RelayCommand<TodoItemViewModel>(Delete);
     }
 
+    /// <summary>모든 할 일. 완료해도 자리가 바뀌지 않으므로, 반복하는 할 일이 풀리거나 설정을 끄면 돌아갈 원래 순서가 여기에 남아 있다.</summary>
     public ObservableCollection<TodoItemViewModel> Items { get; } = [];
 
-    /// <summary>화면에 보이는 할 일. 색깔별로 모아 보는 중이면 <see cref="Items"/>에서 그 색만 걸러 낸다.</summary>
+    /// <summary>화면에 보이는 할 일. 완료한 것은 아래에 있고, 색깔별로 모아 보는 중이면 그 색만 걸러 낸다.</summary>
     public ListCollectionView VisibleItems { get; }
 
     /// <summary>보이는 할 일 중 완료한 것의 수. 0이면 한꺼번에 지우는 버튼이 보이지 않는다.</summary>
@@ -85,6 +96,9 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>할 일을 지우기 직전에 알린다. 아직 화면에 있을 때 마지막 모습을 남길 수 있다.</summary>
     public event Action<IReadOnlyList<TodoItemViewModel>>? Removing;
+
+    /// <summary>체크가 바뀌어 줄의 자리도 바뀌어야 한다. 알맞은 때에 <see cref="Arrange"/>를 부른다.</summary>
+    public event Action? ArrangeNeeded;
 
     public ICommand AddCommand { get; }
     public ICommand DeleteCommand { get; }
@@ -134,6 +148,7 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>목록이 지워졌다. 함께 쓰는 설정과 색이 이 목록을 붙들고 있지 않게 한다.</summary>
     public void Detach()
     {
+        Settings.PropertyChanged -= OnSettingChanged;
         Look.Detach();
         Palette.Detach();
     }
@@ -142,9 +157,55 @@ public sealed class MainViewModel : ObservableObject
     public void Renew(DateOnly today)
     {
         var offers = UndoOffers;
+        _isRenewing = true; // 날마다 하는 일이 풀릴 때마다 맨 위로 몰리지 않도록 원래 자리로 돌려보낸다.
         foreach (var item in Items.Where(i => i.IsDone && i.Due is { } due && DueDates.ComesBack(due, i.DoneOn ?? today, today)).ToList())
             item.IsDone = false;
+        _isRenewing = false;
         UndoOffers = offers; // 사용자가 한 일이 아니므로 "삭제 취소"를 그대로 둔다.
+    }
+
+    // ───────── 완료한 할 일을 아래로 ─────────
+
+    private bool ShouldSink(TodoItemViewModel item) => item.IsDone && Settings.SinksDone;
+
+    /// <summary><see cref="Arrange"/>를 부르면 위아래로 자리를 옮길 할 일.</summary>
+    public IReadOnlyList<TodoItemViewModel> Unsettled => [.. Items.Where(i => i.IsSunk != ShouldSink(i))];
+
+    /// <summary>완료한 할 일은 아래로 내리고, 체크를 푼 할 일은 <see cref="Items"/>에 있는 자리로 올린다.</summary>
+    public void Arrange()
+    {
+        foreach (var item in Items)
+            item.IsSunk = ShouldSink(item);
+        UpdateArranged();
+    }
+
+    /// <summary><see cref="_arranged"/>를 새로 만들지 않고 달라진 것만 옮긴다. 그래야 화면의 줄이 그대로 남아 미끄러질 수 있다.</summary>
+    private void UpdateArranged()
+    {
+        List<TodoItemViewModel> wanted = [.. Items.Where(i => !i.IsSunk), .. Items.Where(i => i.IsSunk).OrderBy(i => i.DoneOrder)];
+        for (var i = _arranged.Count - 1; i >= 0; i--)
+        {
+            if (!wanted.Contains(_arranged[i]))
+                _arranged.RemoveAt(i);
+        }
+        for (var i = 0; i < wanted.Count; i++)
+        {
+            if (i < _arranged.Count && _arranged[i] == wanted[i])
+                continue;
+            var now = _arranged.IndexOf(wanted[i]);
+            if (now < 0)
+                _arranged.Insert(i, wanted[i]);
+            else if (now == i + 1 && _arranged.Count == wanted.Count)
+                _arranged.Move(i, wanted.IndexOf(_arranged[i])); // 한 줄이 내려간 것이다. 나머지를 하나씩 올리는 대신 그 줄만 옮긴다.
+            else
+                _arranged.Move(now, i);
+        }
+    }
+
+    private void OnSettingChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(SettingsViewModel.SinksDone))
+            ArrangeNeeded?.Invoke();
     }
 
     // ───────── 색깔별로 모아 보기 ─────────
@@ -229,24 +290,41 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>
     /// 할 일을 보이는 줄 중 다른 자리로 옮긴다. 번호는 모두 보이는 순서다.
     /// 모아 보는 중이면 보이는 줄끼리만 자리를 바꾸고, 걸러져 안 보이는 할 일은 제자리에 둔다.
+    /// 아래로 내려간 것과 아닌 것은 서로 섞이지 않는다. <see cref="RowsToMoveWithin"/>을 벗어난 자리면 아무 일도 하지 않는다.
     /// </summary>
     public void Move(int from, int to)
     {
-        if (from == to)
+        var (first, last) = RowsToMoveWithin(from);
+        if (from == to || to < first || to > last)
             return;
-        List<int> places = [.. Items.Index().Where(row => IsVisible(row.Item)).Select(row => row.Index)];
+        var isSunk = ((TodoItemViewModel)VisibleItems.GetItemAt(from)).IsSunk;
+        // 내려간 것은 완료한 순서를, 나머지는 원래 순서를 바꾼다.
+        var order = isSunk ? [.. _arranged.Where(i => i.IsSunk)] : Items;
+        List<int> places = [.. order.Index().Where(row => row.Item.IsSunk == isSunk && IsVisible(row.Item)).Select(row => row.Index)];
         var step = Math.Sign(to - from);
-        for (var row = from; row != to; row += step)
-            Swap(Math.Min(places[row], places[row + step]), Math.Max(places[row], places[row + step]));
+        for (var row = from - first; row != to - first; row += step)
+            Swap(order, Math.Min(places[row], places[row + step]), Math.Max(places[row], places[row + step]));
+        if (isSunk)
+        {
+            foreach (var (index, item) in order.Index())
+                item.DoneOrder = index + 1;
+        }
         UndoOffers = 0;
         OnItemsChanged();
     }
 
-    private void Swap(int first, int second)
+    /// <summary>그 줄을 옮길 수 있는 첫 줄과 마지막 줄. 완료해서 내려간 것은 내려간 것끼리, 나머지는 나머지끼리만 옮긴다.</summary>
+    public (int First, int Last) RowsToMoveWithin(int row)
     {
-        Items.Move(first, second);
+        var standing = Items.Count(i => !i.IsSunk && IsVisible(i));
+        return row < standing ? (0, standing - 1) : (standing, VisibleItems.Count - 1);
+    }
+
+    private static void Swap(ObservableCollection<TodoItemViewModel> order, int first, int second)
+    {
+        order.Move(first, second);
         if (second - first > 1)
-            Items.Move(second - 1, first); // 사이에 숨은 할 일이 있다. 뒤의 것도 앞으로 보내야 숨은 것이 제자리에 남는다.
+            order.Move(second - 1, first); // 사이에 숨은 할 일이 있다. 뒤의 것도 앞으로 보내야 숨은 것이 제자리에 남는다.
     }
 
     private void Delete(TodoItemViewModel item) => Delete(i => i == item);
@@ -389,6 +467,17 @@ public sealed class MainViewModel : ObservableObject
             var item = (TodoItemViewModel)sender!;
             item.DoneOn = item is { IsDone: true, IsRepeating: true } ? DateOnly.FromDateTime(DateTime.Now) : null;
         }
+        if (e.PropertyName == nameof(TodoItemViewModel.IsDone))
+        {
+            var item = (TodoItemViewModel)sender!;
+            // 체크를 풀어도 올라갈 때까지는 아래의 자리를 지켜야 하므로 순서를 지우지 않는다. 그 전에 다시 체크하면 그 자리에 그대로 남는다.
+            if (item is { IsDone: true, IsSunk: false })
+                item.DoneOrder = Items.Max(i => i.DoneOrder) + 1;
+            // 아래에 있던 것의 체크를 직접 풀면 다시 할 일이 된 것이므로, 새로 추가한 것처럼 맨 위에 둔다.
+            if (item is { IsDone: false, IsSunk: true } && !_isRenewing)
+                Items.Move(Items.IndexOf(item), 0);
+            ArrangeNeeded?.Invoke();
+        }
         // Color처럼 저장된 값에서 계산되는 것이 바뀔 때는 저장하지 않는다.
         if (e.PropertyName is nameof(TodoItemViewModel.Text) or nameof(TodoItemViewModel.IsDone)
             or nameof(TodoItemViewModel.ColorKey) or nameof(TodoItemViewModel.Due))
@@ -400,11 +489,12 @@ public sealed class MainViewModel : ObservableObject
 
     private void OnItemsChanged()
     {
+        UpdateArranged();
         UpdateFilters();
         OnPropertyChanged(nameof(DoneCount));
         _store.Update(_ =>
         {
-            State.Items = [.. Items.Select(i => new TodoItem { Text = i.Text, IsDone = i.IsDone, Color = i.ColorKey, Due = i.Due, DoneOn = i.DoneOn })];
+            State.Items = [.. Items.Select(i => new TodoItem { Text = i.Text, IsDone = i.IsDone, Color = i.ColorKey, Due = i.Due, DoneOn = i.DoneOn, DoneOrder = i.IsDone ? i.DoneOrder : 0 })];
             State.IsNew = false;
         });
     }

@@ -95,6 +95,19 @@ public sealed class SettingsViewModel : ObservableObject
     /// <summary>X를 눌렀을 때 어떻게 할지 아직 고른 적이 없는지.</summary>
     public bool AsksOnClose => _store.State.CloseToTray is null;
 
+    /// <summary>완료한 할 일을 목록 아래로 보낼지. 끄면 원래 자리에 둔다.</summary>
+    public bool SinksDone
+    {
+        get => _store.State.SinkDone;
+        set
+        {
+            if (value == _store.State.SinkDone)
+                return;
+            _store.Update(s => s.SinkDone = value);
+            OnPropertyChanged();
+        }
+    }
+
     /// <summary>입력칸이 비었을 때의 문구. 비우면 기본 문구로 돌아간다.</summary>
     public string InputHint
     {

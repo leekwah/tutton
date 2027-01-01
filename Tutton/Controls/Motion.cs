@@ -203,6 +203,89 @@ public static class Motion
         Animate(size, ScaleTransform.ScaleYProperty, null, isUp ? LiftedScale : 1, Time);
     }
 
+    // 여러 줄을 지나 옮겨 가기. 한 줄은 이어서 가고, 지나친 줄은 그때마다 하나씩 비켜난다.
+
+    private static readonly KeySpline Soft = Frozen(new KeySpline(0.4, 0, 0.3, 1));
+
+    /// <summary>도착할 때는 느려지지만, 화면 밖으로 나갈 때는 느려지지 않는다. 멈출 것처럼 보이다가 사라지면 어색하다.</summary>
+    private static readonly KeySpline Arriving = Frozen(new KeySpline(0.35, 0.15, 0.6, 0.95)), Passing = Frozen(new KeySpline(0.35, 0.15, 0.7, 0.7));
+
+    /// <summary>옮겨 간 줄이 내려앉는 데 쓰는 시간. 끝의 5분의 1이지만, 너무 짧으면 한두 프레임에 툭 작아지므로 조금 더 일찍 시작한다.</summary>
+    private static TimeSpan LandingTime(TimeSpan travel) => TimeSpan.FromTicks(Math.Max((travel * 0.2).Ticks, Math.Min((travel * 0.5).Ticks, LeastLanding.Ticks)));
+    private static readonly TimeSpan LeastLanding = TimeSpan.FromMilliseconds(130);
+
+    /// <summary>
+    /// <paramref name="count"/>개의 줄을 모두 지나는 시간. 몇 줄을 지나든 다른 움직임의 2배를 넘지 않는다.
+    /// 줄 수만큼 길어지면 버튼이나 창과 따로 노는 것처럼 보인다.
+    /// </summary>
+    private static TimeSpan TravelTime(int count) => Time * Math.Min(2, 0.5 * count + Overlap);
+
+    /// <summary>한 줄이 비켜나는 시간. 지나는 시간보다 <see cref="Overlap"/>만큼 길어서, 앞뒤 줄의 움직임이 겹쳐 끊겨 보이지 않는다.</summary>
+    private static TimeSpan AsideTime(int count) => (TravelTime(count) - Time * Overlap) / count + Time * Overlap;
+
+    private const double Overlap = 0.55;
+
+    /// <summary>떠올라서 다른 줄 <paramref name="count"/>개를 지나 제자리로 간다.</summary>
+    /// <param name="from">새 자리에서 본 출발하는 곳.</param>
+    /// <param name="to">새 자리에서 본 도착하는 곳. 0이 아니면 화면 밖이고, 다 가면 보이지 않는 채로 제자리에 놓인다.</param>
+    /// <returns>내려앉기 시작할 때까지의 시간과, 내려앉는 데 걸리는 시간.</returns>
+    public static (TimeSpan Wait, TimeSpan Length) Travel(UIElement element, double from, double to, int count)
+    {
+        var time = TravelTime(count);
+        var leaves = to != 0;
+        var glide = leaves ? Passing : Arriving;
+        var landing = leaves ? time : time - LandingTime(time);
+        var (size, place) = PartsOf(element, null);
+        place.BeginAnimation(TranslateTransform.YProperty, Frames((TimeSpan.Zero, from, glide), (time, to, glide), (time, 0, glide)));
+        var lift = Frames((TimeSpan.Zero, 1, Soft), (time * 0.12, LiftedScale, Soft), (landing, LiftedScale, Soft), (time, 1, Soft));
+        size.BeginAnimation(ScaleTransform.ScaleXProperty, lift);
+        size.BeginAnimation(ScaleTransform.ScaleYProperty, lift);
+        CarryFocusRing(element, time);
+        return (landing, time - landing);
+    }
+
+    /// <summary>옮겨 가는 줄이 지나칠 때까지 원래 자리에서 기다렸다가 비켜난다.</summary>
+    /// <param name="turn">몇 번째로 지나치는 줄인지. 0부터 센다.</param>
+    /// <param name="leaves">지나치는 줄이 화면 밖으로 나가는지.</param>
+    public static void StepAside(UIElement element, double offset, int turn, int count, bool leaves)
+    {
+        var time = TravelTime(count);
+        var length = AsideTime(count);
+        // 지나치는 줄이 바로 위에 왔을 때 절반쯤 비켜나 있게 한다.
+        var start = time * WhenReaching((turn + 0.5) / count, leaves ? Passing : Arriving) - length / 2;
+        start = TimeSpan.FromTicks(Math.Clamp(start.Ticks, 0, (time - length).Ticks));
+        // BeginTime으로 늦추면 기다리는 동안 새 자리에 먼저 보인다. 그래서 기다리는 것도 움직임에 넣는다.
+        PartsOf(element, null).Place.BeginAnimation(TranslateTransform.YProperty,
+            Frames((TimeSpan.Zero, offset, Soft), (start, offset, Soft), (start + length, 0, Soft)));
+        CarryFocusRing(element, start + length);
+    }
+
+    /// <summary>길의 <paramref name="part"/>만큼 갔을 때가 전체 시간의 어디쯤인지. KeySpline은 반대로만 계산해 주므로 반씩 좁혀 찾는다.</summary>
+    private static double WhenReaching(double part, KeySpline glide)
+    {
+        var (low, high) = (0.0, 1.0);
+        for (var i = 0; i < 20; i++)
+        {
+            var middle = (low + high) / 2;
+            if (glide.GetSplineProgress(middle) < part)
+                low = middle;
+            else
+                high = middle;
+        }
+        return low;
+    }
+
+    private static DoubleAnimationUsingKeyFrames Frames(params (TimeSpan At, double Value, KeySpline Spline)[] frames)
+    {
+        var animation = new DoubleAnimationUsingKeyFrames();
+        foreach (var (at, value, spline) in frames)
+            animation.KeyFrames.Add(new SplineDoubleKeyFrame(value, KeyTime.FromTimeSpan(at), spline));
+        return animation;
+    }
+
+    /// <summary>지금 보이는 정도에서 <paramref name="to"/>까지 서서히 바꾼다.</summary>
+    public static void Fade(UIElement element, double to, TimeSpan time) => Animate(element, UIElement.OpacityProperty, null, to, time);
+
     /// <summary>미끄러지는 중이면 제자리에서 떨어진 거리.</summary>
     public static double SlidingOffset(UIElement element) =>
         element.RenderTransform is TransformGroup { Children: [_, TranslateTransform place] } ? place.Y : 0;
@@ -263,13 +346,15 @@ public static class Motion
     /// 키보드 포커스의 테두리가 움직이는 요소를 따라가게 한다. 테두리는 요소가 아니라 창 맨 위의 AdornerLayer에 그려지고,
     /// WPF는 배치가 바뀔 때만 자리를 맞춘다. RenderTransform은 배치를 바꾸지 않으므로 그대로 두면 테두리가 어긋난 채 남는다.
     /// </summary>
-    private static void CarryFocusRing(UIElement element)
+    /// <param name="time">움직이는 시간. 정하지 않으면 앱에서 흔히 쓰는 가장 긴 시간이다.</param>
+    private static void CarryFocusRing(UIElement element, TimeSpan? time = null)
     {
         if (AdornerLayer.GetAdornerLayer(element) is not { } layer)
             return;
         if (Carrying.Count == 0)
             CompositionTarget.Rendering += UpdateFocusRings;
-        Carrying[layer] = Environment.TickCount64 + (long)(Time * 1.3).TotalMilliseconds + 100; // 마지막 프레임까지 맞도록 조금 더 따라간다.
+        var until = Environment.TickCount64 + (long)(time ?? Time * 1.3).TotalMilliseconds + 100;
+        Carrying[layer] = Math.Max(until, Carrying.GetValueOrDefault(layer)); // 마지막 프레임까지 맞도록 조금 더 따라간다.
     }
 
     private static void UpdateFocusRings(object? sender, EventArgs e)
